@@ -6,6 +6,15 @@ import { normalizePhone } from '@/lib/utils/normalize-phone';
 import { revalidatePath } from 'next/cache';
 import bcrypt from 'bcryptjs';
 
+function text(value: FormDataEntryValue | null): string {
+  return String(value ?? '').trim();
+}
+
+function nullableText(value: FormDataEntryValue | null): string | null {
+  const trimmed = text(value);
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 async function resolveTingkat(terimaKelas: string | null): Promise<number | null> {
   if (!terimaKelas) return null;
   const roman = terimaKelas.trim().split(/\s+/)[0].toUpperCase();
@@ -112,59 +121,62 @@ export async function updateSiswa(formData: FormData) {
   if (authResult.error) return { success: false, error: authResult.error } as const;
 
   const id = formData.get('id_siswa') as string;
-  const namaSiswa = (formData.get('nama_siswa') as string)?.trim();
-  const nikPd = (formData.get('nik_pd') as string)?.trim() || null;
-  const nkk = (formData.get('nkk') as string)?.trim() || null;
-  const nis = (formData.get('nis') as string)?.trim() || null;
-  const nisn = (formData.get('nisn') as string)?.trim() || null;
-  const tempatLahir = (formData.get('tempat_lahir') as string)?.trim() || null;
-  const tanggalLahir = (formData.get('tanggal_lahir') as string)?.trim() || null;
+  const namaSiswa = text(formData.get('nama_siswa'));
+  const nikPd = nullableText(formData.get('nik_pd'));
+  const nkk = nullableText(formData.get('nkk'));
+  const nis = text(formData.get('nis'));
+  const nisn = text(formData.get('nisn'));
+  const tempatLahir = text(formData.get('tempat_lahir'));
+  const tanggalLahir = text(formData.get('tanggal_lahir'));
   const kelaminRaw = formData.get('kelamin') as string;
   const kelamin = kelaminRaw ? Number(kelaminRaw) : null;
   const agamaRaw = formData.get('agama') as string;
   const agama = agamaRaw ? Number(agamaRaw) : null;
-  const kontakSiswa = normalizePhone(formData.get('kontak_siswa') as string) || null;
+  const kontakSiswa = normalizePhone(formData.get('kontak_siswa') as string) || '';
   const hubKeluargaRaw = formData.get('hub_keluarga') as string;
   const hubKeluarga = hubKeluargaRaw ? Number(hubKeluargaRaw) : null;
   const jumlahSaudaraRaw = formData.get('jumlah_saudara') as string;
   const jumlahSaudara = jumlahSaudaraRaw ? Number(jumlahSaudaraRaw) : 0;
   const anakKeRaw = formData.get('anak_ke') as string;
   const anakKe = anakKeRaw ? Number(anakKeRaw) : 0;
-  const namaAyah = (formData.get('nama_ayah') as string)?.trim() || null;
-  const nikAyah = (formData.get('nik_ayah') as string)?.trim() || null;
+  const namaAyah = text(formData.get('nama_ayah'));
+  const nikAyah = nullableText(formData.get('nik_ayah'));
   const tahunAyahRaw = formData.get('tahun_ayah') as string;
   const tahunAyah = tahunAyahRaw ? Number(tahunAyahRaw) : 0;
-  const pendidikanAyah = (formData.get('pendidikan_ayah') as string)?.trim() || null;
-  const pekerjaanAyah = (formData.get('pekerjaan_ayah') as string)?.trim() || null;
-  const kontakAyah = normalizePhone(formData.get('kontak_ayah') as string) || null;
-  const namaIbu = (formData.get('nama_ibu') as string)?.trim() || null;
-  const nikIbu = (formData.get('nik_ibu') as string)?.trim() || null;
+  const pendidikanAyah = text(formData.get('pendidikan_ayah'));
+  const pekerjaanAyah = text(formData.get('pekerjaan_ayah'));
+  const kontakAyah = normalizePhone(formData.get('kontak_ayah') as string) || '';
+  const namaIbu = text(formData.get('nama_ibu'));
+  const nikIbu = nullableText(formData.get('nik_ibu'));
   const tahunIbuRaw = formData.get('tahun_ibu') as string;
   const tahunIbu = tahunIbuRaw ? Number(tahunIbuRaw) : 0;
-  const pendidikanIbu = (formData.get('pendidikan_ibu') as string)?.trim() || null;
-  const pekerjaanIbu = (formData.get('pekerjaan_ibu') as string)?.trim() || null;
-  const kontakIbu = normalizePhone(formData.get('kontak_ibu') as string) || null;
-  const alamat = (formData.get('alamat') as string)?.trim() || null;
-  const alamatOrtu = (formData.get('alamat_orang_tua') as string)?.trim() || null;
-  const namaWali = (formData.get('nama_wali') as string)?.trim() || '';
-  const alamatWali = (formData.get('alamat_wali') as string)?.trim() || null;
-  const pekerjaanWali = (formData.get('pekerjaan_wali') as string)?.trim() || null;
-  const kontakWali = normalizePhone(formData.get('kontak_wali') as string) || null;
+  const pendidikanIbu = text(formData.get('pendidikan_ibu'));
+  const pekerjaanIbu = text(formData.get('pekerjaan_ibu'));
+  const kontakIbu = normalizePhone(formData.get('kontak_ibu') as string) || '';
+  const alamat = text(formData.get('alamat'));
+  const alamatOrtu = text(formData.get('alamat_orang_tua'));
+  const namaWali = text(formData.get('nama_wali'));
+  const alamatWali = text(formData.get('alamat_wali'));
+  const pekerjaanWali = text(formData.get('pekerjaan_wali'));
+  const kontakWali = normalizePhone(formData.get('kontak_wali') as string) || '';
   const jurusanRaw = formData.get('jurusan') as string;
   const jurusan = jurusanRaw ? Number(jurusanRaw) : null;
   const terimaTingkatRaw = formData.get('terima_tingkat') as string;
   const terimaTingkat = terimaTingkatRaw ? Number(terimaTingkatRaw) : null;
-  const terimaKelas = (formData.get('terima_kelas') as string)?.trim() || null;
-  const sekolahAsal = (formData.get('sekolah_asal') as string)?.trim() || null;
-  const terimaTanggal = (formData.get('terima_tanggal') as string)?.trim() || null;
+  const terimaKelas = text(formData.get('terima_kelas'));
+  const sekolahAsal = text(formData.get('sekolah_asal'));
+  const terimaTanggal = nullableText(formData.get('terima_tanggal'));
   const jenisSiswaRaw = formData.get('jenis_siswa') as string;
   const jenisSiswa = jenisSiswaRaw ? Number(jenisSiswaRaw) : 1;
-  const username = (formData.get('username') as string)?.trim();
+  const username = text(formData.get('username'));
   const password = formData.get('password') as string;
   const hashedPassword = password ? await bcrypt.hash(password, 10) : null;
 
   if (!namaSiswa) return { success: false, error: 'Nama siswa wajib diisi' } as const;
   if (!username) return { success: false, error: 'Username wajib diisi' } as const;
+  if (!jurusan || !Number.isInteger(jurusan) || jurusan <= 0) {
+    return { success: false, error: 'Jurusan wajib diisi' } as const;
+  }
 
   try {
     if (!id) {

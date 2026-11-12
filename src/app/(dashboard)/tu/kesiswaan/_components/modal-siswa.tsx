@@ -241,7 +241,7 @@ export default function ModalSiswa({
                     <input name="kontak_siswa" defaultValue={siswa?.kontak_siswa ?? ''} className={inputCls} />
                   </FormField>
                   <FormField label="Jurusan">
-                    <select name="jurusan" defaultValue={siswa?.jurusan ?? ''} className={selectCls}>
+                    <select name="jurusan" defaultValue={siswa?.jurusan ?? ''} required className={selectCls}>
                       <option value="">Pilih Jurusan...</option>
                       {refJurusan?.map((j: any) => (
                         <option key={j.id_kompetensi_keahlian} value={j.id_kompetensi_keahlian}>{j.kompetensi_keahlian}</option>
