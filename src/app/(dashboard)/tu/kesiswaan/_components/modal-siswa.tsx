@@ -50,7 +50,7 @@ function FormField({ label, required, children }: { label: string; required?: bo
 function Select({ name, defaultValue, options, labelKey, valueKey }: { name: string; defaultValue?: string; options: any[]; labelKey: string; valueKey: string }) {
   return (
     <select name={name} defaultValue={defaultValue ?? ''}
-      className="w-full bg-[#F8F9FB] border border-[rgba(0,0,0,0.08)] rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-[#DC2626] outline-none transition-all"
+      className="w-full bg-[#F8F9FB] border-2 border-blue-300 rounded-xl px-3.5 py-2.5 text-sm focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600 outline-none transition-all"
     >
       <option value="">Pilih...</option>
       {options.map((o: any) => (
@@ -117,8 +117,8 @@ export default function ModalSiswa({
     setSaving(false);
   };
 
-  const inputCls = "w-full bg-[#F8F9FB] border border-[rgba(0,0,0,0.08)] rounded-xl px-3.5 py-2.5 text-base sm:text-sm focus:ring-2 focus:ring-red-500/20 focus:border-[#DC2626] outline-none transition-all";
-  const selectCls = "w-full bg-[#F8F9FB] border border-[rgba(0,0,0,0.08)] rounded-xl px-3.5 py-2.5 text-base sm:text-sm focus:ring-2 focus:ring-red-500/20 focus:border-[#DC2626] outline-none transition-all";
+  const inputCls = "w-full bg-[#F8F9FB] border-2 border-blue-300 rounded-xl px-3.5 py-2.5 text-base sm:text-sm focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600 outline-none transition-all";
+  const selectCls = "w-full bg-[#F8F9FB] border-2 border-blue-300 rounded-xl px-3.5 py-2.5 text-base sm:text-sm focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600 outline-none transition-all";
 
   const formatDate = (raw: any) => {
     if (!raw) return '';
