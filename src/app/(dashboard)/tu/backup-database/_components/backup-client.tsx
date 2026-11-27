@@ -37,6 +37,10 @@ export default function BackupClient({ initialStats, initialFiles }: Props) {
   const [creatingServer, setCreatingServer] = useState(false);
   const [downloadingDirect, setDownloadingDirect] = useState(false);
   const [deletingName, setDeletingName] = useState<string | null>(null);
+  const [restoringName, setRestoringName] = useState<string | null>(null);
+  const [uploadingRestore, setUploadingRestore] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [restoreInfo, setRestoreInfo] = useState<{ executedStatements: number; durationMs: number } | null>(null);
 
   const refreshList = async () => {
     const res = await fetch('/api/tu/backup?mode=list', { cache: 'no-store' });
@@ -106,6 +110,78 @@ export default function BackupClient({ initialStats, initialFiles }: Props) {
       showToast('Terjadi kesalahan saat menghapus file.', 'error');
     } finally {
       setDeletingName(null);
+    }
+  };
+
+  const handleRestoreFromServer = async (filename: string) => {
+    if (restoringName || uploadingRestore) return;
+    const ok = await confirmAlert(
+      'Restore Database dari Server?',
+      `Seluruh data saat ini akan ditimpa dengan isi file ${filename}. Pastikan Anda sudah memiliki cadangan terbaru sebelum melanjutkan.`
+    );
+    if (!ok) return;
+
+    setRestoringName(filename);
+    setRestoreInfo(null);
+    try {
+      const res = await fetch('/api/tu/backup/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        showToast(data?.error || 'Gagal melakukan restore database.', 'error');
+      } else {
+        setRestoreInfo({
+          executedStatements: data.executedStatements,
+          durationMs: data.durationMs,
+        });
+        showToast(`Restore berhasil (${data.executedStatements} statement SQL).`, 'success');
+        await refreshList();
+      }
+    } catch {
+      showToast('Terjadi kesalahan saat restore database.', 'error');
+    } finally {
+      setRestoringName(null);
+    }
+  };
+
+  const handleUploadRestore = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!selectedFile || uploadingRestore || restoringName) return;
+
+    const ok = await confirmAlert(
+      'Restore Database dari File Upload?',
+      `Seluruh data saat ini akan ditimpa dengan isi file ${selectedFile.name}. Tindakan ini tidak dapat dibatalkan.`
+    );
+    if (!ok) return;
+
+    setUploadingRestore(true);
+    setRestoreInfo(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', selectedFile);
+      const res = await fetch('/api/tu/backup/restore', {
+        method: 'POST',
+        body: fd,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        showToast(data?.error || 'Gagal melakukan restore database.', 'error');
+      } else {
+        setRestoreInfo({
+          executedStatements: data.executedStatements,
+          durationMs: data.durationMs,
+        });
+        setSelectedFile(null);
+        showToast(`Restore berhasil (${data.executedStatements} statement SQL).`, 'success');
+        await refreshList();
+      }
+    } catch {
+      showToast('Terjadi kesalahan saat mengunggah dan restore file.', 'error');
+    } finally {
+      setUploadingRestore(false);
     }
   };
 
@@ -193,6 +269,51 @@ export default function BackupClient({ initialStats, initialFiles }: Props) {
         </div>
       </div>
 
+      {/* Restore Database dari Upload */}
+      <div className="bg-white rounded-xl premium-shadow border border-[rgba(0,0,0,0.04)]">
+        <div className="border-b border-[rgba(0,0,0,0.04)] px-6 py-4">
+          <h3 className="font-semibold text-[#1A1A2E]">Restore Database</h3>
+        </div>
+        <form onSubmit={handleUploadRestore} className="p-6 space-y-4">
+          <div>
+            <label htmlFor="restore-file" className="block text-sm font-medium text-[#1A1A2E] mb-1.5">
+              Unggah File Backup (.sql atau .sql.gz)
+            </label>
+            <input
+              id="restore-file"
+              type="file"
+              accept=".sql,.gz,.sql.gz"
+              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+              className="block w-full sm:max-w-md text-sm text-[#1A1A2E] file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-medium file:bg-[#F8F9FB] file:text-[#1A1A2E] hover:file:bg-[#EEF2F7] border border-[rgba(0,0,0,0.08)] rounded-xl cursor-pointer"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={!selectedFile || uploadingRestore || Boolean(restoringName)}
+              className="bg-[#D97706] text-white px-4 py-2.5 rounded-xl text-sm font-medium hover:bg-[#B45309] active:scale-[0.98] disabled:opacity-50 transition-all inline-flex items-center gap-2"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              {uploadingRestore ? 'Memulihkan Database...' : 'Restore dari File Upload'}
+            </button>
+          </div>
+
+          {restoreInfo && (
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs text-emerald-800">
+              Restore selesai: <strong>{restoreInfo.executedStatements.toLocaleString('id-ID')}</strong> statement SQL dijalankan dalam{' '}
+              <strong>{(restoreInfo.durationMs / 1000).toFixed(2)} detik</strong>.
+            </div>
+          )}
+
+          <p className="text-xs text-[#DC2626]/80">
+            Peringatan: Proses restore akan menimpa struktur dan data tabel yang ada di database aktif.
+          </p>
+        </form>
+      </div>
+
       {/* Daftar File Backup di Server */}
       <div className="bg-white rounded-xl premium-shadow border border-[rgba(0,0,0,0.04)]">
         <div className="border-b border-[rgba(0,0,0,0.04)] px-6 py-4 flex items-center justify-between">
@@ -233,8 +354,16 @@ export default function BackupClient({ initialStats, initialFiles }: Props) {
                           </a>
                           <button
                             type="button"
+                            onClick={() => handleRestoreFromServer(file.filename)}
+                            disabled={Boolean(restoringName) || uploadingRestore}
+                            className="text-[#D97706] hover:text-[#B45309] text-xs font-medium disabled:opacity-50 transition-colors"
+                          >
+                            {restoringName === file.filename ? 'Memulihkan...' : 'Restore'}
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleDelete(file.filename)}
-                            disabled={deletingName === file.filename}
+                            disabled={deletingName === file.filename || Boolean(restoringName)}
                             className="text-[#DC2626]/80 hover:text-[#DC2626] text-xs font-medium disabled:opacity-50 transition-colors"
                           >
                             {deletingName === file.filename ? 'Menghapus...' : 'Hapus'}

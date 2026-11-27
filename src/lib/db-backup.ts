@@ -2,7 +2,7 @@ import fs from 'fs';
 import fsp from 'fs/promises';
 import path from 'path';
 import zlib from 'zlib';
-import { Transform } from 'stream';
+import { Readable, Transform } from 'stream';
 import mysql from 'mysql2/promise';
 import { pool } from './db';
 
@@ -391,4 +391,214 @@ export async function createServerBackupFile(compressed = true): Promise<BackupF
     createdAt: stat.mtime.toISOString(),
     compressed,
   };
+}
+
+export interface RestoreResult {
+  executedStatements: number;
+  durationMs: number;
+}
+
+/**
+ * Parser bertahap untuk memecah stream SQL menjadi statement-statement individual
+ * dengan menghormati string literal, backtick, dan komentar SQL.
+ */
+export function createSqlStatementSplitter() {
+  let buffer = '';
+  let inSingle = false;
+  let inDouble = false;
+  let inBacktick = false;
+  let inLineComment = false;
+  let inBlockComment = false;
+  let escapeNext = false;
+
+  const isMeaningfulSql = (stmt: string): boolean => {
+    const cleaned = stmt
+      .replace(/\/\*[\s\S]*?\*\//g, (m) => (m.startsWith('/*!') ? m : ''))
+      .replace(/^\s*(--.*|#.*)$/gm, '')
+      .trim();
+    return cleaned.length > 0;
+  };
+
+  function feed(chunk: string): string[] {
+    const statements: string[] = [];
+    for (let i = 0; i < chunk.length; i++) {
+      const ch = chunk[i];
+      const next = i + 1 < chunk.length ? chunk[i + 1] : '';
+
+      if (inLineComment) {
+        buffer += ch;
+        if (ch === '\n') {
+          inLineComment = false;
+        }
+        continue;
+      }
+
+      if (inBlockComment) {
+        buffer += ch;
+        if (ch === '*' && next === '/') {
+          buffer += next;
+          i++;
+          inBlockComment = false;
+        }
+        continue;
+      }
+
+      if (inSingle) {
+        buffer += ch;
+        if (escapeNext) {
+          escapeNext = false;
+        } else if (ch === '\\') {
+          escapeNext = true;
+        } else if (ch === "'") {
+          inSingle = false;
+        }
+        continue;
+      }
+
+      if (inDouble) {
+        buffer += ch;
+        if (escapeNext) {
+          escapeNext = false;
+        } else if (ch === '\\') {
+          escapeNext = true;
+        } else if (ch === '"') {
+          inDouble = false;
+        }
+        continue;
+      }
+
+      if (inBacktick) {
+        buffer += ch;
+        if (ch === '`') {
+          inBacktick = false;
+        }
+        continue;
+      }
+
+      // Di luar string/komentar
+      if (ch === '-' && next === '-') {
+        const after = i + 2 < chunk.length ? chunk[i + 2] : '';
+        if (after === ' ' || after === '\t' || after === '\r' || after === '\n' || after === '') {
+          inLineComment = true;
+          buffer += ch;
+          continue;
+        }
+      }
+
+      if (ch === '#') {
+        inLineComment = true;
+        buffer += ch;
+        continue;
+      }
+
+      if (ch === '/' && next === '*') {
+        inBlockComment = true;
+        buffer += ch + next;
+        i++;
+        continue;
+      }
+
+      if (ch === "'") {
+        inSingle = true;
+        buffer += ch;
+        continue;
+      }
+
+      if (ch === '"') {
+        inDouble = true;
+        buffer += ch;
+        continue;
+      }
+
+      if (ch === '`') {
+        inBacktick = true;
+        buffer += ch;
+        continue;
+      }
+
+      if (ch === ';') {
+        const stmt = buffer.trim();
+        buffer = '';
+        if (stmt && isMeaningfulSql(stmt)) {
+          statements.push(stmt);
+        }
+        continue;
+      }
+
+      buffer += ch;
+    }
+    return statements;
+  }
+
+  function flush(): string[] {
+    const stmt = buffer.trim();
+    buffer = '';
+    if (stmt && isMeaningfulSql(stmt)) {
+      return [stmt];
+    }
+    return [];
+  }
+
+  return { feed, flush };
+}
+
+/**
+ * Restore database dari stream (.sql atau .sql.gz).
+ */
+export async function restoreDatabaseFromStream(
+  inputStream: Readable,
+  compressed: boolean
+): Promise<RestoreResult> {
+  const startedAt = Date.now();
+  const conn = await pool.getConnection();
+  const source: Readable = compressed ? inputStream.pipe(zlib.createGunzip()) : inputStream;
+  source.setEncoding('utf8');
+
+  const splitter = createSqlStatementSplitter();
+  let executedStatements = 0;
+
+  try {
+    await conn.query('SET FOREIGN_KEY_CHECKS = 0');
+
+    for await (const chunk of source) {
+      const statements = splitter.feed(String(chunk));
+      for (const stmt of statements) {
+        await conn.query(stmt);
+        executedStatements++;
+      }
+    }
+
+    const tail = splitter.flush();
+    for (const stmt of tail) {
+      await conn.query(stmt);
+      executedStatements++;
+    }
+  } finally {
+    try {
+      await conn.query('SET FOREIGN_KEY_CHECKS = 1');
+    } catch {}
+    conn.release();
+  }
+
+  return {
+    executedStatements,
+    durationMs: Date.now() - startedAt,
+  };
+}
+
+/**
+ * Restore database dari file backup yang tersimpan di storage/backups/.
+ */
+export async function restoreDatabaseFromFile(filename: string): Promise<RestoreResult> {
+  const filePath = resolveBackupPath(filename);
+  if (!filePath) {
+    throw new Error('Nama file backup tidak valid');
+  }
+  const stat = await fsp.stat(filePath);
+  if (!stat.isFile()) {
+    throw new Error('File backup tidak ditemukan');
+  }
+  const compressed = filename.endsWith('.gz');
+  const fileStream = fs.createReadStream(filePath);
+  return restoreDatabaseFromStream(fileStream, compressed);
 }

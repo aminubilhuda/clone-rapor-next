@@ -65,6 +65,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, file });
   } catch (err) {
     console.error('Gagal membuat backup database:', err);
-    return NextResponse.json({ error: 'Gagal membuat backup database' }, { status: 500 });
+    const code = (err as NodeJS.ErrnoException)?.code;
+    const message =
+      code === 'EACCES'
+        ? 'Izin tulis folder storage/backups ditolak (EACCES). Sesuaikan kepemilikan folder storage.'
+        : 'Gagal membuat backup database';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

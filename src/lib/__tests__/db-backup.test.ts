@@ -4,6 +4,7 @@ import {
   buildDumpFooter,
   buildDumpHeader,
   buildInsertStatement,
+  createSqlStatementSplitter,
   escapeIdentifier,
   formatSqlValue,
   isValidBackupFilename,
@@ -65,5 +66,31 @@ describe('db-backup helpers', () => {
     expect(header).toContain('SET FOREIGN_KEY_CHECKS = 0;');
     expect(header).toContain('Backup Database: db_rapor');
     expect(footer).toContain('SET FOREIGN_KEY_CHECKS = 1;');
+  });
+
+  it('splits SQL stream statements across chunks while respecting quotes and comments', () => {
+    const splitter = createSqlStatementSplitter();
+    const part1 = [
+      '-- komentar; diabaikan',
+      '/* blok; komentar */',
+      "INSERT INTO `siswa` VALUES (1, 'a;b\\'c');",
+      'CREATE TABLE `t` (',
+    ].join('\n');
+    const part2 = [
+      '  `id` INT PRIMARY KEY',
+      ');',
+      '# hash comment;',
+      'SET FOREIGN_KEY_CHECKS = 1;',
+    ].join('\n');
+
+    const stmts1 = splitter.feed(part1);
+    const stmts2 = splitter.feed(part2);
+    const tail = splitter.flush();
+
+    const all = [...stmts1, ...stmts2, ...tail];
+    expect(all).toHaveLength(3);
+    expect(all[0]).toContain("INSERT INTO `siswa` VALUES (1, 'a;b\\'c')");
+    expect(all[1]).toContain('CREATE TABLE `t`');
+    expect(all[2]).toContain('SET FOREIGN_KEY_CHECKS = 1');
   });
 });
