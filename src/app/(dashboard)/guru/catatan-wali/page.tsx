@@ -19,6 +19,14 @@ interface SiswaCatatanRow extends RowDataPacket {
   catatan: string;
 }
 
+interface NilaiAkhirRow extends RowDataPacket {
+  id_kelas: number;
+  id_siswa: number;
+  id_mapel: number;
+  nama_mapel: string;
+  nilai: string | number | null;
+}
+
 export default async function CatatanWaliPage() {
   const session = await auth();
   if (!session?.user || session.user.jabatan !== 3 || !session.user.id_user) redirect('/login');
@@ -59,5 +67,28 @@ export default async function CatatanWaliPage() {
     [sekolah.tahun, sekolah.semester, kelasIds]
   );
 
-  return <CatatanWaliClient kelasList={kelasRows} initialSiswa={siswaRows} />;
+  const [nilaiRows] = await pool.query<NilaiAkhirRow[]>(
+    `SELECT nmp.id_kelas, nmp.id_siswa, nmp.id_mapel, m.nama_mapel, nmp.nilai
+     FROM nilai_mata_pelajaran nmp
+     JOIN mapel m ON m.id_mapel = nmp.id_mapel AND m.deleted_at IS NULL
+     WHERE nmp.tahun = ? AND nmp.semester = ? AND nmp.id_kelas IN (?)
+     ORDER BY m.urut, m.nama_mapel`,
+    [sekolah.tahun, sekolah.semester, kelasIds]
+  );
+  const nilaiBySiswa = new Map<string, NilaiAkhirRow[]>();
+  for (const nilai of nilaiRows) {
+    const key = `${nilai.id_kelas}_${nilai.id_siswa}`;
+    const items = nilaiBySiswa.get(key) || [];
+    items.push(nilai);
+    nilaiBySiswa.set(key, items);
+  }
+
+  return <CatatanWaliClient kelasList={kelasRows} initialSiswa={siswaRows.map(siswa => ({
+    ...siswa,
+    nilai_akhir: (nilaiBySiswa.get(`${siswa.id_kelas}_${siswa.id_siswa}`) || []).map(nilai => ({
+      id_mapel: nilai.id_mapel,
+      nama_mapel: nilai.nama_mapel,
+      nilai: nilai.nilai === null || String(nilai.nilai).trim() === '' ? null : Number(nilai.nilai),
+    })),
+  }))} />;
 }

@@ -77,6 +77,7 @@ export default function PenilaianClient({ data, idMapelKelas }: { data: any; idM
   const [saving, setSaving] = useState(false);
   const [invalidFields, setInvalidFields] = useState<Set<string>>(new Set());
   const [dirty, setDirty] = useState(false);
+  const [editingPH, setEditingPH] = useState<Set<string>>(new Set());
   const [pendingTab, setPendingTab] = useState<string | null>(null);
   const { showToast } = useToast();
 
@@ -118,13 +119,14 @@ export default function PenilaianClient({ data, idMapelKelas }: { data: any; idM
     return String(Math.round(n * 100) / 100);
   };
 
-  function renderNilaiInput(name: string, defaultValue: string | number, widthClass = 'w-16') {
+  function renderNilaiInput(name: string, defaultValue: string | number, widthClass = 'w-16', autoFocus = false) {
     const isInvalid = invalidFields.has(name);
     return (
       <input
         type="text"
         inputMode="decimal"
         name={name}
+        autoFocus={autoFocus}
         defaultValue={fmtVal(defaultValue)}
         className={`${widthClass} border-2 rounded-md px-1.5 py-1.5 text-center text-xs outline-none transition-all duration-150 ${
           isInvalid
@@ -188,26 +190,17 @@ export default function PenilaianClient({ data, idMapelKelas }: { data: any; idM
 
     const fd = new FormData(e.currentTarget);
     const entries: any[] = [];
-    const fmtEntries: any[] = [];
     const phEntries: any[] = [];
-    const asEntries: any[] = [];
     for (const [k, v] of fd.entries()) {
       const key = k as string;
       if (!key.startsWith('nilai_')) continue;
       const parts = key.split('_');
       const idSiswa = Number(parts[1]);
       if (isNaN(idSiswa)) continue;
-      if (isAS) {
-        if (key.endsWith('_fmt')) {
-          const idTujuan = Number(parts[2]);
-          if (!isNaN(idTujuan)) fmtEntries.push({ id_siswa: idSiswa, id_tujuan: idTujuan, nilai: v });
-        } else if (key.endsWith('_ph')) {
-          const idTujuan = Number(parts[2]);
-          if (!isNaN(idTujuan)) phEntries.push({ id_siswa: idSiswa, id_tujuan: idTujuan, nilai: v });
-        } else {
-          asEntries.push({ id_siswa: idSiswa, nilai: v });
-        }
-      } else if (isTS) {
+      if (isAS && key.endsWith('_ph')) {
+        const idTujuan = Number(parts[2]);
+        if (!isNaN(idTujuan)) phEntries.push({ id_siswa: idSiswa, id_tujuan: idTujuan, nilai: v });
+      } else if (isAS || isTS) {
         entries.push({ id_siswa: idSiswa, nilai: v });
       } else {
         const idTujuan = Number(parts[2]);
@@ -215,35 +208,22 @@ export default function PenilaianClient({ data, idMapelKelas }: { data: any; idM
       }
     }
     try {
-      if (isAS) {
-        const batches = [
-          { detail: 'formatif', entries: fmtEntries },
-          { detail: 'sumatif-harian', entries: phEntries },
-          { detail: 'sumatif-as', entries: asEntries },
-        ];
-        for (const batch of batches) {
-          if (batch.entries.length === 0) continue;
-          const res = await fetch(`/api/guru/penilaian/${idMapelKelas}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ detail: batch.detail, entries: batch.entries }),
-          });
-          if (!res.ok) {
-            const err = await res.json();
-            throw new Error(err.error || 'Gagal menyimpan');
-          }
-        }
-      } else {
+      const batches = [
+        ...(isAS && phEntries.length > 0 ? [{ detail: 'sumatif-harian', entries: phEntries }] : []),
+        { detail: activeDetail, entries },
+      ];
+      for (const batch of batches) {
         const res = await fetch(`/api/guru/penilaian/${idMapelKelas}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ detail: activeDetail, entries }),
+          body: JSON.stringify(batch),
         });
         if (!res.ok) {
           const err = await res.json();
           throw new Error(err.error || 'Gagal menyimpan');
         }
       }
+      setEditingPH(new Set());
       setDirty(false);
       showToast('Nilai berhasil disimpan', 'success');
       router.refresh();
@@ -417,7 +397,22 @@ export default function PenilaianClient({ data, idMapelKelas }: { data: any; idM
                       <th rowSpan={2} className={`border-b ${theme.theadBorder} px-3 py-2.5 text-left text-xs font-semibold ${theme.theadText} min-w-[200px]`}>Nama Peserta Didik</th>
                       <th colSpan={tujuanRows.length} className={`border-b border-r ${theme.theadBorder} px-2 py-2 text-center text-xs font-semibold text-blue-700 bg-blue-50/60`}>Formatif</th>
                       <th colSpan={tujuanRows.length} className={`border-b border-r ${theme.theadBorder} px-2 py-2 text-center text-xs font-semibold text-emerald-700 bg-emerald-50/60`}>Sumatif (PH)</th>
-                      <th rowSpan={2} className={`border-b ${theme.theadBorder} px-2 py-2 text-center text-xs font-semibold ${theme.theadText}`}>Sumatif AS</th>
+                      <th rowSpan={2} className={`border-b ${theme.theadBorder} px-2 py-2 text-center text-xs font-semibold ${theme.theadText}`}>
+                        <div className="flex flex-col items-center gap-1.5">
+                          <span>Sumatif AS</span>
+                          <button
+                            type="button"
+                            title="Isi semua nilai Sumatif AS"
+                            aria-label="Isi semua nilai Sumatif AS"
+                            onClick={() => setDistModal({ open: true, idTujuan: null, label: 'Sumatif AS' })}
+                            className="p-1 rounded bg-blue-100 text-blue-600 hover:bg-blue-200 transition-colors"
+                          >
+                            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16m-7 6h7" />
+                            </svg>
+                          </button>
+                        </div>
+                      </th>
                       <th rowSpan={2} className={`border-b ${theme.theadBorder} px-2 py-2 text-center text-xs font-semibold ${theme.theadText}`}>Total</th>
                       <th rowSpan={2} className={`border-b ${theme.theadBorder} px-2 py-2 text-center text-xs font-bold ${theme.theadText} ${theme.theadBg}`}>Nilai Akhir</th>
                     </tr>
@@ -554,12 +549,30 @@ export default function PenilaianClient({ data, idMapelKelas }: { data: any; idM
                           <td className="border-b border-r border-gray-200 px-3 py-2 text-xs font-medium text-gray-700">{sis.nama_siswa}</td>
                           {tujuanRows.map((tp: any) => (
                             <td key={`fmt_${tp.id_tujuan}`} className="border-b border-r border-gray-200 px-1 py-1.5 text-center">
-                              {renderNilaiInput(`nilai_${sis.id_siswa}_${tp.id_tujuan}_fmt`, getN(formatifMap, sis.id_siswa, tp.id_tujuan))}
+                              <span className="text-xs text-gray-600">{fmtVal(getN(formatifMap, sis.id_siswa, tp.id_tujuan)) || '—'}</span>
                             </td>
                           ))}
                           {tujuanRows.map((tp: any) => (
                             <td key={`ph_${tp.id_tujuan}`} className="border-b border-r border-gray-200 px-1 py-1.5 text-center">
-                              {renderNilaiInput(`nilai_${sis.id_siswa}_${tp.id_tujuan}_ph`, getN(phMap, sis.id_siswa, tp.id_tujuan))}
+                              {editingPH.has(`${sis.id_siswa}_${tp.id_tujuan}`) ? (
+                                renderNilaiInput(`nilai_${sis.id_siswa}_${tp.id_tujuan}_ph`, getN(phMap, sis.id_siswa, tp.id_tujuan), 'w-16', true)
+                              ) : (
+                                <button
+                                  type="button"
+                                  title="Klik dua kali untuk mengedit nilai Sumatif (PH)"
+                                  aria-label={`Edit nilai PH ${tp.id_tujuan} ${sis.nama_siswa}`}
+                                  onDoubleClick={() => setEditingPH(prev => new Set(prev).add(`${sis.id_siswa}_${tp.id_tujuan}`))}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === 'F2') {
+                                      e.preventDefault();
+                                      setEditingPH(prev => new Set(prev).add(`${sis.id_siswa}_${tp.id_tujuan}`));
+                                    }
+                                  }}
+                                  className="w-full py-1.5 text-xs text-gray-600 cursor-text rounded focus-visible:outline-2 focus-visible:outline-blue-500"
+                                >
+                                  {fmtVal(getN(phMap, sis.id_siswa, tp.id_tujuan)) || '—'}
+                                </button>
+                              )}
                             </td>
                           ))}
                           <td className="border-b border-r border-gray-200 px-2 py-1.5 text-center">

@@ -413,25 +413,6 @@ function notesAndDecision(siswa: SiswaSemesterRapor): Content[] {
       ],
       unbreakable: true,
     },
-    {
-      stack: [
-        {
-          text: 'Tanggapan Orang Tua/Wali Murid',
-          bold: true,
-          alignment: 'center',
-          margin: [0, mm(5), 0, mm(2.5)],
-        },
-        {
-          table: {
-            widths: ['*'],
-            heights: [mm(14)],
-            body: [[{ text: siswa.tanggapan_ortu || '' }]],
-          },
-          layout: borderedLayout,
-        },
-      ],
-      unbreakable: true,
-    },
   ];
 
   if (siswa.isSemester2) {

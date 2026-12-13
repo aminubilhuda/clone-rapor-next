@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 
 interface LegerRow {
@@ -41,6 +41,8 @@ export default function LegerGuruClient({
   refNilaiKelas: NilaiKelas[];
   rekapPresensi: RekapPresensi[];
 }) {
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState('nama');
   const students = useMemo(() => {
     const seen = new Set<number>();
     return data
@@ -158,73 +160,125 @@ export default function LegerGuruClient({
     XLSX.writeFile(wb, `Leger_Nilai_${namaKelas.replace(/\s+/g, '_')}.xlsx`);
   }
 
-  if (students.length === 0) {
-    return (
-      <div className="text-center py-16">
-        <p className="text-[#6B7280]">Belum ada data nilai untuk kelas {namaKelas}.</p>
-      </div>
-    );
-  }
+  const visibleStudents = rankedStudents
+    .filter(s => `${s.nama_siswa} ${s.nis || ''} ${s.nisn || ''}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => sort === 'nilai' ? b.avg - a.avg || a.nama_siswa.localeCompare(b.nama_siswa) : a.nama_siswa.localeCompare(b.nama_siswa));
+  const totalAbsen = students.reduce((total, s) => {
+    const p = presensiLookup[s.id_siswa];
+    return total + Number(p?.sakit || 0) + Number(p?.izin || 0) + Number(p?.alpa || 0);
+  }, 0);
+  const headerCell = 'border-b border-r border-slate-200 px-4 py-3 text-center text-xs font-semibold whitespace-nowrap';
 
   return (
-    <div>
-      <div className="mb-5 flex flex-wrap items-center gap-4">
-        <h2 className="text-lg font-semibold text-[#1A1A2E]">Leger Nilai — {namaKelas}</h2>
+    <div className="space-y-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-blue-600">Rekap wali kelas · {namaKelas}</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Leger Nilai & Absen</h1>
+          <p className="mt-1 text-sm text-slate-500">Pantau hasil belajar dan kehadiran siswa dalam satu tabel.</p>
+        </div>
         <button
           onClick={handleExportExcel}
-          className="bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors"
+          disabled={!mapels.length}
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-50"
         >
-          Export Excel
+          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg>
+          Unduh Excel
         </button>
       </div>
 
-      <div className="bg-white rounded-xl premium-shadow border border-[rgba(0,0,0,0.04)] overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-[rgba(0,0,0,0.04)]">
-              <th className="text-left px-4 py-3 font-medium text-[#6B7280] text-xs uppercase tracking-wider w-10">No</th>
-              <th className="text-left px-4 py-3 font-medium text-[#6B7280] text-xs uppercase tracking-wider min-w-[180px]">Nama Siswa</th>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          { label: 'Peserta didik', value: students.length, note: `Siswa dengan data nilai di ${namaKelas}` },
+          { label: 'Mata pelajaran', value: mapels.length, note: 'Mapel dengan nilai yang tercatat' },
+          { label: 'Ketidakhadiran', value: totalAbsen, note: 'Total sakit, izin, dan alpa seluruh siswa' },
+        ].map(item => (
+          <div key={item.label} className="rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+            <p className="text-xs font-medium text-slate-500">{item.label}</p>
+            <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 tabular-nums">{item.value}</p>
+            <p className="mt-1 text-xs text-slate-500">{item.note}</p>
+          </div>
+        ))}
+      </div>
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Rekap nilai dan kehadiran">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative sm:w-80">
+            <svg className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeWidth={1.75} d="m21 21-5-5m2-6a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>
+            <input aria-label="Cari siswa" placeholder="Cari nama, NIS, atau NISN…" value={search} onChange={e => setSearch(e.target.value)} className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-800 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+          </div>
+          <div className="flex items-center gap-3">
+            <label htmlFor="leger-sort" className="text-xs text-slate-500">Urutkan</label>
+            <select id="leger-sort" value={sort} onChange={e => setSort(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-blue-100">
+              <option value="nama">Nama A–Z</option><option value="nilai">Rata-rata tertinggi</option>
+            </select>
+          </div>
+        </div>
+        <div className="max-h-[65vh] overflow-auto overscroll-contain" tabIndex={0} role="region" aria-label="Tabel leger, geser untuk melihat seluruh kolom">
+        <table className="w-full border-separate border-spacing-0 text-sm tabular-nums">
+          <caption className="sr-only">Leger nilai dan kehadiran kelas {namaKelas}</caption>
+          <thead className="sticky top-0 z-30">
+            <tr>
+              <th rowSpan={2} scope="col" className={`${headerCell} sticky left-0 z-40 min-w-12 bg-slate-100 text-slate-500`}>No</th>
+              <th rowSpan={2} scope="col" className={`${headerCell} sticky left-12 z-40 min-w-[180px] max-w-[220px] bg-slate-100 !text-left text-slate-700 sm:min-w-[240px]`}>Peserta didik</th>
+              <th colSpan={mapels.length || 1} scope="colgroup" className={`${headerCell} bg-blue-50 text-blue-700`}>Nilai mata pelajaran</th>
+              <th colSpan={2} scope="colgroup" className={`${headerCell} bg-slate-100 text-slate-700`}>Hasil belajar</th>
+              <th colSpan={4} scope="colgroup" className={`${headerCell} bg-teal-50 text-teal-700`}>Kehadiran</th>
+            </tr>
+            <tr>
               {mapels.map((m) => (
-                <th key={m.id_mapel} className="text-center px-3 py-3 font-medium text-[#6B7280] text-xs uppercase tracking-wider min-w-[60px]" title={m.nama_mapel}>
+                <th key={m.id_mapel} scope="col" className={`${headerCell} min-w-[100px] bg-blue-50 text-blue-800`} title={m.nama_mapel}>
                   {m.singkatan || m.nama_mapel}
                 </th>
               ))}
-              <th className="text-center px-4 py-3 font-medium text-[#6B7280] text-xs uppercase tracking-wider w-20">Rata-rata</th>
-              <th className="text-center px-4 py-3 font-medium text-[#6B7280] text-xs uppercase tracking-wider w-14">Rank</th>
-              <th className="text-center px-3 py-3 font-medium text-green-600 text-xs uppercase tracking-wider w-14">H</th>
-              <th className="text-center px-3 py-3 font-medium text-yellow-600 text-xs uppercase tracking-wider w-14">S</th>
-              <th className="text-center px-3 py-3 font-medium text-blue-600 text-xs uppercase tracking-wider w-14">I</th>
-              <th className="text-center px-3 py-3 font-medium text-red-600 text-xs uppercase tracking-wider w-14">A</th>
+              {!mapels.length && <th scope="col" className={`${headerCell} bg-blue-50`}>Mapel</th>}
+              <th scope="col" className={`${headerCell} bg-slate-100 text-slate-700`}>Rata-rata</th>
+              <th scope="col" className={`${headerCell} bg-slate-100 text-slate-700`}>Peringkat</th>
+              {['Hadir', 'Sakit', 'Izin', 'Alpa'].map(label => <th key={label} scope="col" className={`${headerCell} min-w-16 bg-teal-50 text-teal-800`}>{label}</th>)}
             </tr>
           </thead>
           <tbody>
-            {rankedStudents.map((siswa, idx) => {
+            {visibleStudents.map((siswa, idx) => {
               const pres = presensiLookup[siswa.id_siswa];
               return (
-                <tr key={siswa.id_siswa} className="border-b border-[rgba(0,0,0,0.03)] transition-colors hover:bg-[#F8F9FB]">
-                  <td className="px-4 py-2.5 text-[#6B7280] text-xs">{idx + 1}</td>
-                  <td className="px-4 py-2.5 font-medium text-[#1A1A2E]">{siswa.nama_siswa}</td>
+                <tr key={siswa.id_siswa} className="group odd:bg-white even:bg-slate-50/70 hover:bg-blue-50/60">
+                  <td className="sticky left-0 z-10 w-12 min-w-12 border-b border-r border-slate-100 bg-white px-3 py-3 text-center text-xs text-slate-400 group-hover:bg-blue-50">{idx + 1}</td>
+                  <th scope="row" className="sticky left-12 z-10 min-w-[180px] max-w-[220px] border-b border-r border-slate-200 bg-white px-4 py-3 text-left font-medium text-slate-800 group-hover:bg-blue-50 sm:min-w-[240px]">
+                    <span className="block text-xs leading-5">{siswa.nama_siswa}</span>
+                    <span className="block text-[11px] font-normal text-slate-400">NIS {siswa.nis || '—'}</span>
+                  </th>
                   {mapels.map((m) => {
                     const val = nilaiLookup[`${siswa.id_siswa}_${m.id_mapel}`];
                     return (
-                      <td key={m.id_mapel} className="px-3 py-2.5 text-center text-[#1A1A2E]">
+                      <td key={m.id_mapel} className="border-b border-r border-slate-100 px-4 py-3 text-center font-medium text-slate-700">
                         {val || <span className="text-[#6B7280]/40">&mdash;</span>}
                       </td>
                     );
                   })}
-                  <td className="px-4 py-2.5 text-center font-semibold text-[#1A1A2E]">
+                  <td className="border-b border-r border-slate-100 bg-blue-50/40 px-4 py-3 text-center font-semibold text-blue-700">
                     {siswa.avg ? siswa.avg.toFixed(2) : '-'}
                   </td>
-                  <td className="px-4 py-2.5 text-center font-bold text-red-500/80">{siswa.rank}</td>
-                  <td className="px-3 py-2.5 text-center text-green-600">{pres?.hadir || 0}</td>
-                  <td className="px-3 py-2.5 text-center text-yellow-600">{pres?.sakit || 0}</td>
-                  <td className="px-3 py-2.5 text-center text-blue-600">{pres?.izin || 0}</td>
-                  <td className="px-3 py-2.5 text-center text-red-600">{pres?.alpa || 0}</td>
+                  <td className="border-b border-r border-slate-100 px-4 py-3 text-center text-slate-600">{siswa.avg ? siswa.rank : '—'}</td>
+                  {(['hadir', 'sakit', 'izin', 'alpa'] as const).map(key => (
+                    <td key={key} className="border-b border-r border-slate-100 px-3 py-3 text-center">
+                      <span className={`inline-flex min-w-7 items-center justify-center rounded-md px-1.5 py-1 text-xs ${Number(pres?.[key]) > 0 ? key === 'alpa' ? 'bg-rose-50 font-semibold text-rose-700' : 'bg-teal-50 font-medium text-teal-700' : 'text-slate-300'}`}>{pres?.[key] || 0}</span>
+                    </td>
+                  ))}
                 </tr>
               );
             })}
+            {visibleStudents.length === 0 && <tr><td colSpan={(mapels.length || 1) + 8} className="px-6 py-16 text-center text-sm text-slate-500">{students.length ? 'Tidak ada siswa yang cocok dengan pencarian.' : `Belum ada data nilai untuk kelas ${namaKelas}.`}</td></tr>}
           </tbody>
         </table>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500">
+          <span>Menampilkan {visibleStudents.length} dari {students.length} siswa</span>
+          <span>Unduhan Excel mencakup seluruh siswa.</span>
+        </div>
+      </section>
+      <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs leading-6 text-slate-500">
+        <p>Rata-rata dan peringkat mengikuti rekap nilai kelas. Tanda — berarti data belum tersedia.</p>
+        {mapels.map(m => <p key={m.id_mapel}><span className="font-semibold text-slate-700">{m.singkatan || m.nama_mapel}</span> · {m.nama_mapel}</p>)}
       </div>
     </div>
   );

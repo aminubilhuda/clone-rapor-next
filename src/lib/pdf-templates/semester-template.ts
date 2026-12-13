@@ -279,15 +279,6 @@ export function generateSemesterRaporHTML(
         </table>
       </div>
 
-      <div style="page-break-inside:avoid;">
-        <table style="width:100%;border-collapse:collapse;margin-top:20px;">
-          <tr><td style="text-align:center;font-weight:bold;">Tanggapan Orang Tua/Wali Murid</td></tr>
-        </table>
-        <table style="width:100%;border-collapse:collapse;margin-top:10px;" border="1">
-          <tr><td style="width:100%;text-align:left;height:50px;padding:5px;border:1px solid #000;">${siswa.tanggapan_ortu ? escapeHtml(siswa.tanggapan_ortu) : ''}</td></tr>
-        </table>
-      </div>
-
       ${kenaikanKelas}
 
       <div style="page-break-inside:avoid;">
