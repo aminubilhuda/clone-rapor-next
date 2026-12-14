@@ -38,9 +38,18 @@ export async function GET(req: NextRequest) {
     const idMapel = searchParams.get('id_mapel');
     const includeDetail = searchParams.get('include_detail') === 'true';
 
-    // Jika user adalah siswa, paksa hanya bisa melihat nilai miliknya sendiri
-    if (user.role === 'siswa' && user.id_siswa) {
-      idSiswa = String(user.id_siswa);
+    // Jika user adalah siswa, cek apakah akses lihat nilai dibuka dan paksa hanya nilai miliknya
+    if (user.role === 'siswa') {
+      const [aksesRows]: any = await pool.query(
+        'SELECT siswa_akses_nilai FROM sekolah WHERE id_sekolah = ?',
+        [SEKOLAH_ID]
+      );
+      if (Number(aksesRows[0]?.siswa_akses_nilai ?? 1) !== 1) {
+        return apiError('Akses nilai siswa sedang ditutup oleh Admin TU.', 403, 'NILAI_LOCKED');
+      }
+      if (user.id_siswa) {
+        idSiswa = String(user.id_siswa);
+      }
     }
 
     if (!idSiswa && !idKelas) {

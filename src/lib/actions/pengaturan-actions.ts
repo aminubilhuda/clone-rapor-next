@@ -14,6 +14,7 @@ export async function savePengaturan(formData: FormData) {
   const lokasi = formData.get('lokasi') as string
   const tahun = formData.get('tahun') as string
   const semester = formData.get('semester') as string
+  const siswaAksesNilai = formData.get('siswa_akses_nilai') === '1' ? 1 : 0
 
   const tahunNum = Number(tahun)
   const semesterNum = Number(semester)
@@ -24,8 +25,8 @@ export async function savePengaturan(formData: FormData) {
   try {
     await withTransaction(async (conn) => {
       await conn.query(
-        'UPDATE sekolah SET lokasi = ?, tahun = ?, semester = ? WHERE id_sekolah = ?',
-        [lokasi, tahunNum, semesterNum, SEKOLAH_ID]
+        'UPDATE sekolah SET lokasi = ?, tahun = ?, semester = ?, siswa_akses_nilai = ? WHERE id_sekolah = ?',
+        [lokasi, tahunNum, semesterNum, siswaAksesNilai, SEKOLAH_ID]
       )
 
       const [existing]: any = await conn.query(
@@ -47,6 +48,8 @@ export async function savePengaturan(formData: FormData) {
     })
 
     revalidatePath('/tu/pengaturan')
+    revalidatePath('/siswa')
+    revalidatePath('/siswa/nilai')
     return { success: true } as const
   } catch {
     return { success: false, error: 'Gagal menyimpan pengaturan' } as const
@@ -73,6 +76,8 @@ export async function addTahunPelajaran(nama: string) {
 
     await pool.query('INSERT INTO tahun_pelajaran (tahun_pelajaran) VALUES (?)', [trimmed])
     revalidatePath('/tu/pengaturan')
+    revalidatePath('/siswa')
+    revalidatePath('/siswa/nilai')
     return { success: true } as const
   } catch {
     return { success: false, error: 'Gagal menambah tahun pelajaran' } as const
@@ -86,6 +91,8 @@ export async function deleteTahunPelajaran(id: number) {
   try {
     await pool.query('DELETE FROM tahun_pelajaran WHERE id_tahun_pelajaran = ?', [id])
     revalidatePath('/tu/pengaturan')
+    revalidatePath('/siswa')
+    revalidatePath('/siswa/nilai')
     return { success: true } as const
   } catch {
     return { success: false, error: 'Gagal menghapus tahun pelajaran' } as const

@@ -26,6 +26,7 @@ export type SiswaPortalContext = {
     tahun_pelajaran: string;
     nama_semester: string;
   };
+  nilaiAksesDibuka: boolean;
 };
 
 export async function getSiswaPortalContext(): Promise<SiswaPortalContext> {
@@ -39,7 +40,7 @@ export async function getSiswaPortalContext(): Promise<SiswaPortalContext> {
   }
 
   const [sekolahRows]: any = await pool.query(
-    `SELECT s.tahun, s.semester, tp.tahun_pelajaran, sm.semester AS nama_semester
+    `SELECT s.tahun, s.semester, s.siswa_akses_nilai, tp.tahun_pelajaran, sm.semester AS nama_semester
      FROM sekolah s
      LEFT JOIN tahun_pelajaran tp ON tp.id_tahun_pelajaran = s.tahun
      LEFT JOIN semester sm ON sm.id_semester = s.semester
@@ -83,11 +84,18 @@ export async function getSiswaPortalContext(): Promise<SiswaPortalContext> {
       tahun_pelajaran: periode.tahun_pelajaran || '-',
       nama_semester: periode.nama_semester || '-',
     },
+    nilaiAksesDibuka: Number(periode.siswa_akses_nilai ?? 1) === 1,
   };
 }
 
 export async function getNilaiSiswa() {
   const context = await getSiswaPortalContext();
+  if (!context.nilaiAksesDibuka) {
+    return {
+      ...context,
+      nilai: [] as Array<{ nama_mapel: string; nilai: number | null }>,
+    };
+  }
   const [rows]: any = await pool.query(
     `SELECT m.nama_mapel, n.nilai
      FROM mapel_siswa ms

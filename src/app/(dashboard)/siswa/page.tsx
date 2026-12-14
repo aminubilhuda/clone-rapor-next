@@ -113,7 +113,7 @@ export default async function SiswaDashboardPage() {
           <div className="grid grid-cols-2 gap-3 text-sm sm:min-w-[280px]">
             <div className="rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3">
               <p className="text-[10px] uppercase tracking-wider text-white/40">Rata-rata</p>
-              <p className="mt-1 text-xl font-bold tabular-nums">{rataRata ?? '—'}</p>
+              <p className="mt-1 text-xl font-bold tabular-nums">{context.nilaiAksesDibuka ? (rataRata ?? '—') : 'Terkunci'}</p>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3">
               <p className="text-[10px] uppercase tracking-wider text-white/40">Kehadiran</p>
@@ -129,7 +129,9 @@ export default async function SiswaDashboardPage() {
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">{ICONS.nilai}</span>
             <span className="text-[10px] text-[#94A3B8]">Nilai</span>
           </div>
-          <p className="mt-3 text-2xl font-bold tabular-nums text-[#1E293B]">{rataRata ?? '—'}</p>
+          <p className="mt-3 text-2xl font-bold tabular-nums text-[#1E293B]">
+            {context.nilaiAksesDibuka ? (rataRata ?? '—') : 'Terkunci'}
+          </p>
           <p className="text-xs text-[#64748B]">Rata-rata</p>
         </div>
         <div className="neu-card p-4">
@@ -164,7 +166,11 @@ export default async function SiswaDashboardPage() {
             </Link>
           </div>
 
-          {topNilai.length === 0 ? (
+          {!context.nilaiAksesDibuka ? (
+            <p className="py-10 text-center text-xs text-amber-700">
+              Akses nilai sedang ditutup oleh Admin TU.
+            </p>
+          ) : topNilai.length === 0 ? (
             <p className="py-10 text-center text-xs text-[#94A3B8]">Belum ada nilai pada periode ini.</p>
           ) : (
             <div className="mt-4 space-y-3">

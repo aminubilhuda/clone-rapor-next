@@ -21,6 +21,8 @@ export default function ModalAnggotaEskul({ open, onClose, eskul, siswa, anggota
   const [rightChecked, setRightChecked] = useState<Set<number>>(new Set());
   const [leftSearch, setLeftSearch] = useState('');
   const [rightSearch, setRightSearch] = useState('');
+  const [leftKelasFilter, setLeftKelasFilter] = useState('');
+  const [rightKelasFilter, setRightKelasFilter] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -31,25 +33,61 @@ export default function ModalAnggotaEskul({ open, onClose, eskul, siswa, anggota
       setRightChecked(new Set());
       setLeftSearch('');
       setRightSearch('');
+      setLeftKelasFilter('');
+      setRightKelasFilter('');
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sengaja hanya reset saat modal dibuka
   }, [open, eskul?.id_eskul, anggota]);
+
+  const { tingkatOptions, kelasOptions } = useMemo(() => {
+    const tingkatSet = new Set<string>();
+    const kelasMap = new Map<number, string>();
+    for (const s of [...siswa, ...localAnggota]) {
+      if (s.tingkat) tingkatSet.add(String(s.tingkat));
+      if (s.id_kelas && s.nama_kelas) kelasMap.set(Number(s.id_kelas), String(s.nama_kelas));
+    }
+    const tingkatOrder = ['X', 'XI', 'XII'];
+    const sortedTingkat = Array.from(tingkatSet).sort((a, b) => {
+      const ia = tingkatOrder.indexOf(a);
+      const ib = tingkatOrder.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      return a.localeCompare(b, 'id');
+    });
+    const sortedKelas = Array.from(kelasMap.entries())
+      .map(([id, nama]) => ({ id, nama }))
+      .sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+    return { tingkatOptions: sortedTingkat, kelasOptions: sortedKelas };
+  }, [siswa, localAnggota]);
+
+  const matchesKelasFilter = (item: any, filterVal: string) => {
+    if (!filterVal) return true;
+    if (filterVal.startsWith('tingkat:')) {
+      return String(item.tingkat || '') === filterVal.slice('tingkat:'.length);
+    }
+    if (filterVal.startsWith('kelas:')) {
+      return String(item.id_kelas || '') === filterVal.slice('kelas:'.length);
+    }
+    return true;
+  };
 
   const anggotaIds = useMemo(() => new Set(localAnggota.map((a: any) => a.id_siswa)), [localAnggota]);
 
   const leftData = useMemo(() => {
     const q = leftSearch.toLowerCase();
-    return siswa.filter((s: any) => !anggotaIds.has(s.id_siswa) && (
-      !q || s.nama_siswa.toLowerCase().includes(q) || s.nisn?.toLowerCase().includes(q)
-    ));
-  }, [siswa, anggotaIds, leftSearch]);
+    return siswa.filter((s: any) =>
+      !anggotaIds.has(s.id_siswa) &&
+      matchesKelasFilter(s, leftKelasFilter) &&
+      (!q || s.nama_siswa.toLowerCase().includes(q) || s.nisn?.toLowerCase().includes(q) || s.nama_kelas?.toLowerCase().includes(q))
+    );
+  }, [siswa, anggotaIds, leftSearch, leftKelasFilter]);
 
   const rightData = useMemo(() => {
     const q = rightSearch.toLowerCase();
-    return localAnggota.filter((a: any) => (
-      !q || a.nama_siswa?.toLowerCase().includes(q) || a.nisn?.toLowerCase().includes(q)
-    ));
-  }, [localAnggota, rightSearch]);
+    return localAnggota.filter((a: any) =>
+      matchesKelasFilter(a, rightKelasFilter) &&
+      (!q || a.nama_siswa?.toLowerCase().includes(q) || a.nisn?.toLowerCase().includes(q) || a.nama_kelas?.toLowerCase().includes(q))
+    );
+  }, [localAnggota, rightSearch, rightKelasFilter]);
 
   if (!open || !eskul) return null;
 
@@ -102,7 +140,17 @@ export default function ModalAnggotaEskul({ open, onClose, eskul, siswa, anggota
       const result = await addSiswaEkstra(fd);
       if (result.success) {
         const s = siswa.find((x: any) => x.id_siswa === idSiswa);
-        setLocalAnggota((prev) => [...prev, { id_siswa: idSiswa, nama_siswa: s?.nama_siswa || '', nisn: s?.nisn || '' }]);
+        setLocalAnggota((prev) => [
+          ...prev,
+          {
+            id_siswa: idSiswa,
+            nama_siswa: s?.nama_siswa || '',
+            nisn: s?.nisn || '',
+            id_kelas: s?.id_kelas ?? null,
+            nama_kelas: s?.nama_kelas ?? null,
+            tingkat: s?.tingkat ?? null,
+          },
+        ]);
         added++;
       } else {
         failed++;
@@ -145,26 +193,62 @@ export default function ModalAnggotaEskul({ open, onClose, eskul, siswa, anggota
     isLeft: boolean
   ) => (
     <div className="flex-1 border border-[rgba(0,0,0,0.08)] rounded-xl overflow-hidden bg-white">
-      <div className="bg-[#F8F9FB] px-3 py-2 border-b border-[rgba(0,0,0,0.06)] flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={allChecked}
-          onChange={onToggleAll}
-          className="accent-[#DC2626] w-3.5 h-3.5 cursor-pointer"
-        />
-        <input
-          type="text"
-          placeholder="Cari siswa..."
-          value={isLeft ? leftSearch : rightSearch}
-          onChange={(e) => isLeft ? setLeftSearch(e.target.value) : setRightSearch(e.target.value)}
-          className="flex-1 bg-transparent text-sm outline-none placeholder:text-gray-400"
-        />
-        <span className="text-xs text-[#6B7280] whitespace-nowrap">{items.length}</span>
+      <div className="bg-[#F8F9FB] px-3 py-2 border-b border-[rgba(0,0,0,0.06)] space-y-2">
+        <div className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={allChecked}
+            onChange={onToggleAll}
+            className="accent-[#DC2626] w-3.5 h-3.5 cursor-pointer"
+          />
+          <input
+            type="text"
+            placeholder="Cari siswa..."
+            value={isLeft ? leftSearch : rightSearch}
+            onChange={(e) => isLeft ? setLeftSearch(e.target.value) : setRightSearch(e.target.value)}
+            className="flex-1 bg-transparent text-sm outline-none placeholder:text-gray-400"
+          />
+          <span className="text-xs text-[#6B7280] whitespace-nowrap">{items.length}</span>
+        </div>
+        <select
+          value={isLeft ? leftKelasFilter : rightKelasFilter}
+          onChange={(e) => {
+            const val = e.target.value;
+            if (isLeft) {
+              setLeftKelasFilter(val);
+              setLeftChecked(new Set());
+            } else {
+              setRightKelasFilter(val);
+              setRightChecked(new Set());
+            }
+          }}
+          className="w-full bg-white border border-[rgba(0,0,0,0.08)] rounded-lg px-2.5 py-1.5 text-xs text-[#1A1A2E] focus:ring-2 focus:ring-red-500/20 focus:border-[#DC2626] outline-none"
+        >
+          <option value="">Semua Kelas</option>
+          {tingkatOptions.length > 0 && (
+            <optgroup label="Filter Tingkat">
+              {tingkatOptions.map((t) => (
+                <option key={`tingkat-${t}`} value={`tingkat:${t}`}>
+                  Semua Tingkat {t}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {kelasOptions.length > 0 && (
+            <optgroup label="Filter Kelas">
+              {kelasOptions.map((k) => (
+                <option key={`kelas-${k.id}`} value={`kelas:${k.id}`}>
+                  {k.nama}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
       </div>
       <div className="h-64 overflow-y-auto">
         {items.length === 0 ? (
           <div className="flex items-center justify-center h-full text-sm text-[#6B7280]">
-            {isLeft ? 'Semua siswa sudah jadi anggota' : 'Belum ada anggota'}
+            {isLeft ? 'Tidak ada siswa yang sesuai filter' : 'Belum ada anggota'}
           </div>
         ) : (
           items.map((item: any) => {
@@ -183,7 +267,9 @@ export default function ModalAnggotaEskul({ open, onClose, eskul, siswa, anggota
                 />
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium text-[#1A1A2E] truncate">{item.nama_siswa}</div>
-                  <div className="text-xs text-[#6B7280]">{item.nisn || '-'}</div>
+                  <div className="text-xs text-[#6B7280]">
+                    {item.nisn || '-'}{item.nama_kelas ? ` • ${item.nama_kelas}` : ''}
+                  </div>
                 </div>
               </label>
             );

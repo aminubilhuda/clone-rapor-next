@@ -183,6 +183,21 @@ export default function PengaturanClient({ sekolah, semester, tahunPel, pembagia
                 ))}
               </select>
             </div>
+            <label className="flex items-start gap-3 rounded-xl border border-[rgba(0,0,0,0.08)] bg-[#F8F9FB] p-3.5 cursor-pointer">
+              <input
+                type="checkbox"
+                name="siswa_akses_nilai"
+                value="1"
+                defaultChecked={Number(sekolah?.siswa_akses_nilai ?? 1) === 1}
+                className="mt-0.5 h-4 w-4 rounded accent-[#DC2626] cursor-pointer"
+              />
+              <div>
+                <div className="text-sm font-medium text-[#1A1A2E]">Izinkan Siswa Melihat Nilai</div>
+                <div className="text-xs text-[#6B7280] mt-0.5">
+                  Jika dimatikan, siswa tidak dapat melihat nilai pada portal siswa maupun API hingga dibuka kembali.
+                </div>
+              </div>
+            </label>
             <button
               type="submit"
               disabled={saving}

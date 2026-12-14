@@ -5,6 +5,7 @@ import { useToast } from '@/components/ui/toast-provider';
 import { updatePegawai, deletePegawai } from '@/lib/actions/pegawai-actions';
 import ModalPegawai from './modal-pegawai';
 import ModalHapus from './modal-hapus';
+import ModalCetakKartu from './modal-cetak-kartu';
 
 const COLUMNS = [
   { key: 'id_user', label: 'ID' },
@@ -53,11 +54,41 @@ export default function PegawaiClient({
   const [modalEdit, setModalEdit] = useState(false);
   const [modalHapus, setModalHapus] = useState(false);
   const [selected, setSelected] = useState<any | null>(null);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [modalCetak, setModalCetak] = useState(false);
+  const [cetakTargets, setCetakTargets] = useState<any[]>([]);
 
   const openTambah = () => { setSelected(null); setModalEdit(true); };
   const openEdit = (row: any) => { setSelected(row); setModalEdit(true); };
   const openHapus = (row: any) => { setSelected(row); setModalHapus(true); };
   const closeModals = () => { setModalEdit(false); setModalHapus(false); setSelected(null); };
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const pageIds = paginatedData.map((r) => Number(r.id_user)).filter((n) => !Number.isNaN(n));
+  const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+
+  const toggleSelectPage = () => {
+    if (allPageSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const openCetakSingle = (row: any) => {
+    setCetakTargets([row]);
+    setModalCetak(true);
+  };
+
+  const openCetakSelected = () => {
+    const targets = pegawai.filter((p) => selectedIds.includes(Number(p.id_user)));
+    if (targets.length === 0) return;
+    setCetakTargets(targets);
+    setModalCetak(true);
+  };
 
   const handleSave = async (formData: FormData) => {
     const result = await updatePegawai(formData);
@@ -83,11 +114,24 @@ export default function PegawaiClient({
   return (
     <>
       <div className="bg-white rounded-xl premium-shadow border border-[rgba(0,0,0,0.04)]">
-        <div className="border-b border-[rgba(0,0,0,0.04)] px-6 py-4 flex items-center justify-between">
+        <div className="border-b border-[rgba(0,0,0,0.04)] px-6 py-4 flex flex-wrap items-center justify-between gap-2">
           <h5 className="font-semibold text-[#1A1A2E]">Daftar Pegawai</h5>
-          <button onClick={openTambah} className="bg-[#DC2626] text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-[#B91C1C] active:scale-[0.98] transition-all">
-            + Tambah Pegawai
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openCetakSelected}
+              disabled={selectedIds.length === 0}
+              className="bg-[#1A1A2E] text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-[#2A2A44] active:scale-[0.98] disabled:opacity-40 transition-all inline-flex items-center gap-1.5"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+              </svg>
+              Cetak Kartu {selectedIds.length > 0 ? `(${selectedIds.length})` : ''}
+            </button>
+            <button onClick={openTambah} className="bg-[#DC2626] text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-[#B91C1C] active:scale-[0.98] transition-all">
+              + Tambah Pegawai
+            </button>
+          </div>
         </div>
         <div className="p-4">
           <div className="mb-4 flex items-center gap-4 flex-wrap">
@@ -117,6 +161,15 @@ export default function PegawaiClient({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-[rgba(0,0,0,0.04)]">
+                  <th className="w-10 px-4 py-3">
+                    <input
+                      type="checkbox"
+                      checked={allPageSelected}
+                      onChange={toggleSelectPage}
+                      aria-label="Pilih semua pegawai di halaman ini"
+                      className="rounded accent-[#DC2626] cursor-pointer"
+                    />
+                  </th>
                   {COLUMNS.map((col) => (
                     <th key={col.key} className="text-left px-4 py-3 text-[#6B7280] text-xs uppercase tracking-wider font-medium">
                       {col.label}
@@ -127,18 +180,36 @@ export default function PegawaiClient({
               <tbody>
                 {paginatedData.length === 0 ? (
                   <tr>
-                    <td colSpan={COLUMNS.length} className="text-center py-16 text-[#6B7280]">
+                    <td colSpan={COLUMNS.length + 1} className="text-center py-16 text-[#6B7280]">
                       Tidak ada data
                     </td>
                   </tr>
                 ) : (
                   paginatedData.map((row, i) => (
                     <tr key={row.id_user ?? i} className="border-b border-[rgba(0,0,0,0.03)] hover:bg-[#F8F9FB] transition-colors">
+                      <td className="px-4 py-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(Number(row.id_user))}
+                          onChange={() => toggleSelect(Number(row.id_user))}
+                          aria-label={`Pilih ${row.nama}`}
+                          className="rounded accent-[#DC2626] cursor-pointer"
+                        />
+                      </td>
                       {COLUMNS.map((col) => {
                         if (col.key === '_aksi') {
                           return (
                             <td key={col.key} className="px-4 py-3">
                               <div className="flex items-center gap-2">
+                                <button
+                                  onClick={() => openCetakSingle(row)}
+                                  className="text-[#2563EB]/80 hover:text-[#2563EB] transition-colors"
+                                  title="Cetak Kartu Akun"
+                                >
+                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                                  </svg>
+                                </button>
                                 <button
                                   onClick={() => openEdit(row)}
                                   className="text-[#DC2626]/70 hover:text-[#DC2626] transition-colors"
@@ -205,6 +276,12 @@ export default function PegawaiClient({
         onClose={closeModals}
         pegawai={selected}
         onConfirm={handleDelete}
+      />
+
+      <ModalCetakKartu
+        open={modalCetak}
+        onClose={() => setModalCetak(false)}
+        targets={cetakTargets}
       />
     </>
   );

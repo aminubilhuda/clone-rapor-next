@@ -28,17 +28,36 @@ async function getDetail(idEskul: number) {
   return { eskul: eskulRows[0], sekolah };
 }
 
-async function getSiswa() {
-  const [rows]: any = await pool.query('SELECT id_siswa, nisn, nama_siswa FROM siswa WHERE deleted_at IS NULL AND aktif = 1 ORDER BY nama_siswa ASC');
+async function getSiswa(tahun: number, semester: number) {
+  const [rows]: any = await pool.query(`
+    SELECT s.id_siswa, s.nisn, s.nama_siswa,
+           MAX(k.id_kelas) AS id_kelas,
+           MAX(k.nama_kelas) AS nama_kelas,
+           MAX(t.tabjad) AS tingkat
+    FROM siswa s
+    LEFT JOIN siswa_kelas sk ON s.id_siswa = sk.id_siswa AND sk.tahun = ? AND sk.semester = ? AND sk.deleted_at IS NULL
+    LEFT JOIN kelas k ON sk.id_kelas = k.id_kelas
+    LEFT JOIN tingkat t ON k.id_tingkat = t.id_tingkat
+    WHERE s.deleted_at IS NULL AND s.aktif = 1
+    GROUP BY s.id_siswa, s.nisn, s.nama_siswa
+    ORDER BY s.nama_siswa ASC
+  `, [tahun, semester]);
   return rows;
 }
 
 async function getSiswaEkstra(tahun: number, semester: number) {
   const [rows]: any = await pool.query(`
-    SELECT se.*, s.nama_siswa, s.nisn
+    SELECT se.*, s.nama_siswa, s.nisn,
+           MAX(k.id_kelas) AS id_kelas,
+           MAX(k.nama_kelas) AS nama_kelas,
+           MAX(t.tabjad) AS tingkat
     FROM siswa_eskul se
     JOIN siswa s ON se.id_siswa = s.id_siswa
+    LEFT JOIN siswa_kelas sk ON s.id_siswa = sk.id_siswa AND sk.tahun = se.tahun AND sk.semester = se.semester AND sk.deleted_at IS NULL
+    LEFT JOIN kelas k ON sk.id_kelas = k.id_kelas
+    LEFT JOIN tingkat t ON k.id_tingkat = t.id_tingkat
     WHERE se.tahun = ? AND se.semester = ?
+    GROUP BY se.id_siswa_eskul, se.tahun, se.semester, se.id_eskul, se.id_siswa, se.predikat, se.keterangan, s.nama_siswa, s.nisn
     ORDER BY se.id_eskul, s.nama_siswa ASC
   `, [tahun, semester]);
   return rows;
@@ -54,7 +73,7 @@ export default async function EkstraPage({ searchParams }: PageProps) {
     const sekolah = await getSekolahWithFilter();
     const [data, refSiswa, siswaEkstra] = await Promise.all([
       getDetail(Number(id_eskul)),
-      getSiswa(),
+      getSiswa(sekolah.tahun, sekolah.semester),
       getSiswaEkstra(sekolah.tahun, sekolah.semester),
     ]);
     if (!data) return <div className="text-red-500">Data tidak ditemukan.</div>;
