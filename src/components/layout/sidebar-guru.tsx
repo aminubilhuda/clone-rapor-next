@@ -116,13 +116,42 @@ function getVisibleItems(items: MenuItem[], section: string, tugas: GuruTugas | 
   });
 }
 
-export default function SidebarGuru() {
+import type { SidebarPeriodeData } from '@/lib/sekolah-helper';
+
+export default function SidebarGuru({ data }: { data?: SidebarPeriodeData }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [collapsed, setCollapsed] = useState(false);
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const [tugas, setTugas] = useState<GuruTugas | null>(null);
   const [logo, setLogo] = useState<string | null>(null);
+
+  const options = data?.options || [];
+  const currentValue = data?.currentValue || '';
+  const activeLabel = data?.activeLabel || 'Data Aktif';
+
+  const handleFilterChange = (val: string) => {
+    const opt = options.find((o) => o.value === val);
+    const f = document.createElement('form');
+    f.method = 'POST';
+    f.action = '/api/tu/view-filter';
+    if (!opt) {
+      const i = document.createElement('input');
+      i.name = 'action'; i.value = 'clear'; i.type = 'hidden';
+      f.appendChild(i);
+    } else {
+      const i1 = document.createElement('input');
+      i1.name = 'tahun'; i1.value = opt.tahun; i1.type = 'hidden';
+      const i2 = document.createElement('input');
+      i2.name = 'semester'; i2.value = opt.semester; i2.type = 'hidden';
+      f.appendChild(i1); f.appendChild(i2);
+    }
+    const r = document.createElement('input');
+    r.name = 'redirect'; r.value = window.location.pathname + window.location.search; r.type = 'hidden';
+    f.appendChild(r);
+    document.body.appendChild(f);
+    f.submit();
+  };
 
   useEffect(() => {
     getGuruTugas().then(setTugas);
@@ -191,6 +220,27 @@ export default function SidebarGuru() {
             </div>
           </Link>
         </div>
+
+        {/* Year/Semester Filter */}
+        {options.length > 0 && (
+          <div className="px-4 py-3 border-b border-[#DCE3EE]">
+            <p className="text-[10px] font-semibold text-[#64748B] uppercase tracking-widest mb-2">
+              Filter Periode
+            </p>
+            <select
+              value={currentValue}
+              onChange={(e) => handleFilterChange(e.target.value)}
+              className="w-full text-xs bg-white/70 text-[#1E293B] border border-[#DCE3EE] rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500/30 transition"
+            >
+              <option value="" className="bg-white">Data Aktif ({activeLabel})</option>
+              {options.map((o) => (
+                <option key={o.value} value={o.value} className="bg-white">
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Menu */}
         <nav className="sidebar-scroll flex-1 overflow-y-auto py-3 px-3 space-y-1">

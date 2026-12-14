@@ -5,16 +5,18 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(req: NextRequest) {
   const session = await auth();
-  if (!session?.user || (session.user.jabatan !== 1 && session.user.jabatan !== 2)) {
+  const jabatan = session?.user?.jabatan;
+  if (!session?.user || (jabatan !== 1 && jabatan !== 2 && jabatan !== 3)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const formData = await req.formData();
   const action = formData.get('action') as string;
 
-  const redirectTo = (formData.get('redirect') as string) || '/tu';
+  const defaultRedirect = jabatan === 3 ? '/guru' : '/tu';
+  const redirectTo = (formData.get('redirect') as string) || defaultRedirect;
   // Prevent open redirect — only allow relative paths
-  const safeRedirect = redirectTo.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : '/tu';
+  const safeRedirect = redirectTo.startsWith('/') && !redirectTo.startsWith('//') ? redirectTo : defaultRedirect;
   const origin = getRequestOrigin(req);
 
   if (action === 'clear') {
