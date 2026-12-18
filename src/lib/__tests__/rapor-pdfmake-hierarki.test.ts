@@ -132,7 +132,7 @@ describe('pdfmake rapor dengan sub-mapel', () => {
     const induk = rowWith(table, 'Rekayasa Perangkat Lunak');
     expect(induk[0]).toMatchObject({
       text: '2',
-      rowSpan: 5,
+      rowSpan: 3,
       alignment: 'center',
       verticalAlignment: 'top',
       margin: [0, mm(1.2), 0, 0],
@@ -149,11 +149,16 @@ describe('pdfmake rapor dengan sub-mapel', () => {
     expect(basis[0].text).toBeUndefined();
     expect(basis[1]).toMatchObject({
       text: '1. Basis Data',
-      rowSpan: 2,
-      margin: [mm(4), 0, 0, 0],
+      margin: [mm(4), mm(1), 0, mm(1)],
     });
+    expect(basis[1].rowSpan).toBeUndefined();
+    expect(basis[2].rowSpan).toBeUndefined();
     expect(rowWith(table, '2. Pemrograman Web')[1].text).toBe('2. Pemrograman Web');
-    expect(rowWith(table, 'Desain Visual')[0].text).toBe('3');
+    const desain = rowWith(table, 'Desain Visual');
+    expect(desain[0].text).toBe('3');
+    expect(desain[0].rowSpan).toBeUndefined();
+    expect(desain[1].rowSpan).toBeUndefined();
+    expect(desain[2].rowSpan).toBeUndefined();
   });
 
   it('semester: semua garis tabel 0.75 tanpa separator tebal', () => {
@@ -164,6 +169,42 @@ describe('pdfmake rapor dengan sub-mapel', () => {
     for (let row = 0; row <= table.table.body.length; row += 1) {
       expect(table.layout.hLineWidth(row)).toBe(0.75);
     }
+  });
+
+  it('semester: kelompok yang terpisah di akhir halaman dipisah ke tabel halaman berikutnya', () => {
+    const multiKelompokSiswa: SiswaSemesterRapor = {
+      ...semesterSiswa,
+      kelompok_mapels: [
+        {
+          huruf: 'A',
+          kelompok: 'Kelompok Mata Pelajaran Umum',
+          mapels: [mapelSemester('Bahasa Indonesia', 84)],
+        },
+        ...semesterSiswa.kelompok_mapels,
+      ],
+    };
+    const definition = createSemesterRaporDefinition(
+      [multiKelompokSiswa],
+      sekolah,
+      '2026-2027',
+      'Ganjil',
+      waliKelas,
+      new Set(),
+      new Set(['kelompok-header-1-1']),
+    );
+    const content = definition.content as unknown as Array<{
+      section: { stack: Array<TestSubjectTable & { pageBreak?: string }> };
+    }>;
+    const firstTable = content[0].section.stack[3];
+    const secondTable = content[0].section.stack[4];
+
+    expect(firstTable.pageBreak).toBeUndefined();
+    expect(firstTable.table.body.some((row) => row[0]?.text === 'A. Kelompok Mata Pelajaran Umum')).toBe(true);
+    expect(firstTable.table.body.some((row) => row[0]?.text === 'B. Mata Pelajaran Kejuruan')).toBe(false);
+
+    expect(secondTable.pageBreak).toBe('before');
+    expect(secondTable.table.body[0][1].text).toBe('Mata Pelajaran');
+    expect(secondTable.table.body[1][0].text).toBe('B. Mata Pelajaran Kejuruan');
   });
 
   it('tengah semester: nomor induk menggabung blok, anak bernomor inline', () => {

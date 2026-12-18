@@ -139,7 +139,40 @@ function competenceText(description: string, goal: string): string {
   return [description, goal].filter(Boolean).join(' ').trim();
 }
 
-function subjectTable(siswa: SiswaSemesterRapor): Content {
+function competenceTable(mapel: MapelSemester): Content {
+  return {
+    table: {
+      widths: ['*'],
+      body: [
+        [{ text: competenceText(mapel.deskripsi_max, mapel.tujuan_max) }],
+        [{ text: competenceText(mapel.deskripsi_min, mapel.tujuan_min) }],
+      ],
+    },
+    layout: {
+      hLineWidth: (i: number) => (i === 1 ? 0.75 : 0),
+      vLineWidth: () => 0,
+      hLineColor: () => '#000000',
+      paddingLeft: () => mm(1.4),
+      paddingRight: () => mm(1.4),
+      paddingTop: () => mm(1),
+      paddingBottom: () => mm(1),
+    },
+  };
+}
+
+function kelompokHeaderId(idSiswa: number, kelompokIndex: number): string {
+  return `kelompok-header-${idSiswa}-${kelompokIndex}`;
+}
+
+function kelompokFirstRowId(idSiswa: number, kelompokIndex: number): string {
+  return `kelompok-first-row-${idSiswa}-${kelompokIndex}`;
+}
+
+function buildSubjectTableChunk(
+  siswa: SiswaSemesterRapor,
+  kelompokEntries: Array<{ kelompok: SiswaSemesterRapor['kelompok_mapels'][number]; index: number }>,
+  pageBreakBefore: boolean,
+): Content {
   const headerColor = '#E4E6EB';
   const body: TableCell[][] = [[
     { text: 'No', bold: true, alignment: 'center', fillColor: headerColor },
@@ -147,47 +180,45 @@ function subjectTable(siswa: SiswaSemesterRapor): Content {
     { text: 'Nilai', bold: true, alignment: 'center', fillColor: headerColor },
     { text: 'Capaian Kompetensi', bold: true, alignment: 'center', fillColor: headerColor },
   ]];
-  const pushMapel = (mapel: MapelSemester, nomor: number, options: { child?: boolean } = {}) => {
+  const competenceRowIndices = new Set<number>();
+  const pushMapel = (
+    mapel: MapelSemester,
+    nomor: number,
+    options: { child?: boolean; firstRowId?: string } = {},
+  ) => {
     const nilai = Math.round(Number(mapel.nilai) || 0);
     const nilaiColor = nilai === 0 || nilai < 75 ? '#ff0000' : '#000000';
     const labelMapel = options.child
       ? `${nomor}. ${value(mapel.nama_mapel)}`
       : value(mapel.nama_mapel);
+    competenceRowIndices.add(body.length);
     body.push([
       options.child
         ? {}
-        : { text: String(nomor), rowSpan: 2, alignment: 'center', verticalAlignment: 'middle' },
+        : { text: String(nomor), alignment: 'center', verticalAlignment: 'middle' },
       {
+        ...(options.firstRowId ? { id: options.firstRowId } : {}),
         text: labelMapel,
-        rowSpan: 2,
         alignment: 'left',
         verticalAlignment: 'middle',
-        ...(options.child ? { margin: [mm(4), 0, 0, 0] } : {}),
+        margin: options.child ? [mm(4), mm(1), 0, mm(1)] : [0, mm(1), 0, mm(1)],
       },
       {
         text: String(nilai),
-        rowSpan: 2,
         alignment: 'center',
         color: nilaiColor,
         verticalAlignment: 'middle',
       },
-      {
-        text: competenceText(mapel.deskripsi_max, mapel.tujuan_max),
-      },
-    ]);
-    body.push([
-      {},
-      {},
-      {},
-      {
-        text: competenceText(mapel.deskripsi_min, mapel.tujuan_min),
-      },
+      competenceTable(mapel),
     ]);
   };
 
-  for (const kelompok of siswa.kelompok_mapels) {
+  for (const { kelompok, index: kelompokIndex } of kelompokEntries) {
+    const headerId = kelompokHeaderId(siswa.id_siswa, kelompokIndex);
+    const firstRowId = kelompokFirstRowId(siswa.id_siswa, kelompokIndex);
     body.push([
       {
+        id: headerId,
         text: `${value(kelompok.huruf)}. ${value(kelompok.kelompok)}`,
         colSpan: 4,
         bold: true,
@@ -198,15 +229,16 @@ function subjectTable(siswa: SiswaSemesterRapor): Content {
     ]);
 
     let nomor = 0;
-    for (const mapel of kelompok.mapels) {
+    kelompok.mapels.forEach((mapel, mapelIndex) => {
       const children = mapel.children ?? [];
+      const isFirstInKelompok = mapelIndex === 0;
 
       if (children.length > 0) {
         nomor += 1;
         body.push([
           {
             text: String(nomor),
-            rowSpan: 1 + children.length * 2,
+            rowSpan: 1 + children.length,
             alignment: 'center',
             verticalAlignment: 'top',
             margin: [0, mm(1.2), 0, 0],
@@ -224,26 +256,65 @@ function subjectTable(siswa: SiswaSemesterRapor): Content {
         ]);
 
         children.forEach((child, childIndex) => {
-          pushMapel(child, childIndex + 1, { child: true });
+          pushMapel(child, childIndex + 1, {
+            child: true,
+            firstRowId: isFirstInKelompok && childIndex === 0 ? firstRowId : undefined,
+          });
         });
-        continue;
+        return;
       }
 
       nomor += 1;
-      pushMapel(mapel, nomor);
-    }
+      pushMapel(mapel, nomor, {
+        firstRowId: isFirstInKelompok ? firstRowId : undefined,
+      });
+    });
   }
 
   return {
+    ...(pageBreakBefore ? { pageBreak: 'before' as const } : {}),
     table: {
       headerRows: 1,
+      keepWithHeaderRows: 1,
       widths: [mm(9), mm(45), mm(18), '*'],
       body,
       dontBreakRows: true,
     },
-    layout: borderedLayout,
+    layout: {
+      ...borderedLayout,
+      paddingLeft: (columnIndex: number) => (columnIndex === 3 ? 0 : mm(1.4)),
+      paddingRight: (columnIndex: number) => (columnIndex === 3 ? 0 : mm(1.4)),
+      paddingTop: (rowIndex: number) => (competenceRowIndices.has(rowIndex) ? 0 : mm(1)),
+      paddingBottom: (rowIndex: number) => (competenceRowIndices.has(rowIndex) ? 0 : mm(1)),
+    },
     fontSize: 9,
   };
+}
+
+function subjectTables(
+  siswa: SiswaSemesterRapor,
+  breakBeforeKelompok: ReadonlySet<string> = new Set(),
+): Content[] {
+  if (siswa.kelompok_mapels.length === 0) {
+    return [buildSubjectTableChunk(siswa, [], false)];
+  }
+
+  const chunks: Array<{
+    entries: Array<{ kelompok: SiswaSemesterRapor['kelompok_mapels'][number]; index: number }>;
+    pageBreakBefore: boolean;
+  }> = [];
+
+  siswa.kelompok_mapels.forEach((kelompok, index) => {
+    const headerId = kelompokHeaderId(siswa.id_siswa, index);
+    const shouldBreak = index > 0 && breakBeforeKelompok.has(headerId);
+    if (chunks.length === 0 || shouldBreak) {
+      chunks.push({ entries: [{ kelompok, index }], pageBreakBefore: shouldBreak });
+    } else {
+      chunks[chunks.length - 1].entries.push({ kelompok, index });
+    }
+  });
+
+  return chunks.map((chunk) => buildSubjectTableChunk(siswa, chunk.entries, chunk.pageBreakBefore));
 }
 
 function heading(text: string, top = 5): Content {
@@ -282,6 +353,7 @@ function prakerinTable(siswa: SiswaSemesterRapor): Content[] {
     {
       table: {
         headerRows: 1,
+        keepWithHeaderRows: 1,
         widths: [mm(9), mm(35), mm(26), mm(24), '*'],
         body: rows,
         dontBreakRows: true,
@@ -330,6 +402,7 @@ function extracurricularTable(siswa: SiswaSemesterRapor): Content {
   return {
     table: {
       headerRows: 1,
+      keepWithHeaderRows: 1,
       widths: [mm(9), mm(50), mm(25), '*'],
       body: rows,
       dontBreakRows: true,
@@ -363,6 +436,7 @@ function organizationTable(siswa: SiswaSemesterRapor): Content {
   return {
     table: {
       headerRows: 1,
+      keepWithHeaderRows: 1,
       widths: [mm(9), '*'],
       body: rows,
       dontBreakRows: true,
@@ -546,7 +620,10 @@ function studentContent(
   tahunPelajaran: string,
   semesterLabel: string,
   waliKelas: { nama: string; nip: string },
+  standaloneSignatures: boolean,
+  breakBeforeKelompok: ReadonlySet<string>,
 ): Content {
+  const signatures = signatureArea(siswa, sekolah, waliKelas);
   return {
     stack: [
       studentInformation(siswa, sekolah, tahunPelajaran, semesterLabel),
@@ -558,16 +635,29 @@ function studentContent(
         fontSize: 13.5,
         margin: [0, 0, 0, mm(3)],
       },
-      subjectTable(siswa),
+      ...subjectTables(siswa, breakBeforeKelompok),
       ...prakerinTable(siswa),
       ...cocurricularBlock(siswa),
       extracurricularTable(siswa),
       organizationTable(siswa),
       attendanceTable(siswa),
       ...notesAndDecision(siswa),
-      signatureArea(siswa, sekolah, waliKelas),
+      ...(standaloneSignatures ? [{
+        pageBreak: 'before' as const,
+        stack: [studentInformation(siswa, sekolah, tahunPelajaran, semesterLabel), divider(), signatures],
+        unbreakable: true,
+      }] : [
+        pageMarker(`before-signatures-${siswa.id_siswa}`),
+        signatures,
+        pageMarker(`after-signatures-${siswa.id_siswa}`),
+      ]),
     ],
   };
+}
+
+// Measure outside the unbreakable block, after pdfmake has placed it on a physical page.
+function pageMarker(id: string): Content {
+  return { id, text: '\u00a0', fontSize: 0, lineHeight: 0 };
 }
 
 export function createSemesterRaporDefinition(
@@ -576,6 +666,8 @@ export function createSemesterRaporDefinition(
   tahunPelajaran: string,
   semesterLabel: string,
   waliKelas: { nama: string; nip: string },
+  standaloneSignatures: ReadonlySet<number> = new Set(),
+  breakBeforeKelompok: ReadonlySet<string> = new Set(),
 ): TDocumentDefinitions {
   if (siswaList.length === 0) {
     throw new Error('Tidak ada data siswa untuk Rapor Semester');
@@ -597,7 +689,15 @@ export function createSemesterRaporDefinition(
       creator: 'E-Rapor SMK',
     },
     content: siswaList.map((siswa) => ({
-      section: studentContent(siswa, sekolah, tahunPelajaran, semesterLabel, waliKelas),
+      section: studentContent(
+        siswa,
+        sekolah,
+        tahunPelajaran,
+        semesterLabel,
+        waliKelas,
+        standaloneSignatures.has(siswa.id_siswa),
+        breakBeforeKelompok,
+      ),
       pageSize: PAGE_SIZE,
       pageMargins: PAGE_MARGINS,
       footer: studentFooter(siswa),
@@ -612,13 +712,57 @@ export async function generateSemesterRaporPdf(
   semesterLabel: string,
   waliKelas: { nama: string; nip: string },
 ): Promise<Buffer> {
-  return pdfMake.createPdf(
-    createSemesterRaporDefinition(
-      siswaList,
-      sekolah,
-      tahunPelajaran,
-      semesterLabel,
-      waliKelas,
-    ),
-  ).getBuffer();
+  const standalone = new Set<number>();
+  const breakBeforeKelompok = new Set<string>();
+  const definition = () => createSemesterRaporDefinition(
+    siswaList,
+    sekolah,
+    tahunPelajaran,
+    semesterLabel,
+    waliKelas,
+    standalone,
+    breakBeforeKelompok,
+  );
+
+  const measureAndRender = async () => {
+    const layout = definition();
+    const pages = new Map<string, number>();
+    layout.pageBreakBefore = (node) => {
+      if (node.id) pages.set(node.id, node.startPosition.pageNumber);
+      return false;
+    };
+    const pdf = await pdfMake.createPdf(layout).getBuffer();
+    return { pdf, pages };
+  };
+
+  let { pdf, pages } = await measureAndRender();
+
+  const maxKelompok = Math.max(0, ...siswaList.map((s) => s.kelompok_mapels.length));
+  for (let pass = 1; pass < maxKelompok; pass += 1) {
+    let added = false;
+    for (const siswa of siswaList) {
+      siswa.kelompok_mapels.forEach((_kelompok, kelompokIndex) => {
+        if (kelompokIndex === 0) return;
+        const headerId = kelompokHeaderId(siswa.id_siswa, kelompokIndex);
+        if (breakBeforeKelompok.has(headerId)) return;
+        const firstRowId = kelompokFirstRowId(siswa.id_siswa, kelompokIndex);
+        const headerPage = pages.get(headerId);
+        const firstRowPage = pages.get(firstRowId);
+        if (headerPage !== undefined && firstRowPage !== undefined && firstRowPage > headerPage) {
+          breakBeforeKelompok.add(headerId);
+          added = true;
+        }
+      });
+    }
+    if (!added) break;
+    ({ pdf, pages } = await measureAndRender());
+  }
+
+  for (const { id_siswa } of siswaList) {
+    const before = pages.get(`before-signatures-${id_siswa}`);
+    const after = pages.get(`after-signatures-${id_siswa}`);
+    if (before !== undefined && after !== undefined && after > before) standalone.add(id_siswa);
+  }
+
+  return standalone.size ? pdfMake.createPdf(definition()).getBuffer() : pdf;
 }
