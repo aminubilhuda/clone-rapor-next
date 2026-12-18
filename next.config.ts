@@ -6,7 +6,7 @@ const withSerwist = withSerwistInit({
   swDest: "public/sw.js",
   disable: process.env.NODE_ENV === "development",
   register: process.env.NODE_ENV !== "development",
-  cacheOnNavigation: true,
+  cacheOnNavigation: false,
   reloadOnOnline: true,
 });
 
@@ -14,6 +14,10 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: process.cwd(),
   experimental: {
     agentUpgrade: "security",
+    staleTimes: {
+      dynamic: 0,
+      static: 30,
+    },
   },
   /* config options here */
 };

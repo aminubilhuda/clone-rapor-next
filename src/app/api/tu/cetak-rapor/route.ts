@@ -20,6 +20,8 @@ import { generateSemesterRaporPdf } from '@/lib/pdf-templates/semester-pdfmake';
 import { buildMapelHierarki, type MapelHierarkiRow } from '@/lib/mapel-hierarki';
 import { pdfResponse, renderRaporPdf, renderRaporPdfBatch } from '@/lib/pdf-templates/render-pdf';
 
+export const dynamic = 'force-dynamic';
+
 const VALID_JENIS: JenisRapor[] = ['pelengkap', 'tengah_semester', 'semester', 'p5bk', 'buku_induk'];
 
 const HTML_SECURITY_HEADERS = {

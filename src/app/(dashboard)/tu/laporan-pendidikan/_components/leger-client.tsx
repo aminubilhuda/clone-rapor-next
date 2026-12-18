@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
 
 interface LegerRow {
@@ -39,6 +40,8 @@ export default function LegerClient({
   refKelas: Kelas[];
   refNilaiKelas: NilaiKelas[];
 }) {
+  const router = useRouter();
+  const [isRefreshing, startRefresh] = useTransition();
   const [selectedKelas, setSelectedKelas] = useState('');
 
   const filteredData = useMemo(() => {
@@ -167,6 +170,19 @@ export default function LegerClient({
             ))}
           </select>
         </div>
+        {selectedKelas && (
+          <button
+            type="button"
+            onClick={() => startRefresh(() => router.refresh())}
+            disabled={isRefreshing}
+            className="inline-flex items-center gap-2 bg-white hover:bg-gray-50 border border-[rgba(0,0,0,0.08)] text-[#1A1A2E] text-sm font-medium px-4 py-2.5 rounded-xl transition-colors premium-shadow disabled:opacity-60"
+          >
+            <svg className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M4 4v5h.582m15.356 2A8.001 8.001 0 0 0 4.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 0 1-15.357-2m15.357 2H15" />
+            </svg>
+            {isRefreshing ? 'Memuat...' : 'Muat Ulang'}
+          </button>
+        )}
         {selectedKelas && students.length > 0 && (
           <button
             onClick={handleExportExcel}

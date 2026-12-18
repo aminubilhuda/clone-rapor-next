@@ -5,6 +5,8 @@ import { getSekolahWithFilter } from '@/lib/sekolah-helper';
 import { getSekolahInfo } from '@/lib/actions/rapor-actions';
 import DaftarRaporClient from './_components/daftar-rapor-client';
 
+export const dynamic = 'force-dynamic';
+
 async function getKelas() {
   try {
     const [rows]: any = await pool.query('SELECT id_kelas, nama_kelas FROM kelas ORDER BY nama_kelas ASC');

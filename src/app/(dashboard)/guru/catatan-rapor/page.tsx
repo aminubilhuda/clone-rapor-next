@@ -3,7 +3,10 @@ import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { getSekolahWithFilter } from '@/lib/sekolah-helper';
 import CetakRaporGuruClient from './_components/cetak-rapor-guru-client';
+import AutoRefresh from '@/components/ui/auto-refresh';
 import type { RowDataPacket } from 'mysql2';
+
+export const dynamic = 'force-dynamic';
 
 interface WaliKelasRow extends RowDataPacket {
   id_kelas: number;
@@ -64,6 +67,7 @@ export default async function CetakRaporGuruPage() {
 
   return (
     <div>
+      <AutoRefresh />
       <CetakRaporGuruClient
         data={siswaRows}
         kelasList={waliRows}

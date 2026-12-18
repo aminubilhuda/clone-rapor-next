@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import CatatanWaliEditor from '@/components/guru/catatan-wali-editor';
 
 interface Siswa {
@@ -48,9 +48,15 @@ export default function CetakRaporGuruClient({ data, kelasList, tahun, semester 
   });
   const [loading, setLoading] = useState<string | null>(null);
   const [catatanBySiswa, setCatatanBySiswa] = useState<Record<number, string>>(
-    Object.fromEntries(data.map((siswa) => [siswa.id_siswa, siswa.catatan || '']))
+    () => Object.fromEntries(data.map((siswa) => [siswa.id_siswa, siswa.catatan || '']))
   );
   const [editingSiswa, setEditingSiswa] = useState<Siswa | null>(null);
+
+  useEffect(() => {
+    setCatatanBySiswa(
+      Object.fromEntries(data.map((siswa) => [siswa.id_siswa, siswa.catatan || '']))
+    );
+  }, [data]);
 
   const filteredSiswa = useMemo(
     () => data.filter((siswa) => siswa.id_kelas === selectedKelas),
@@ -106,6 +112,7 @@ export default function CetakRaporGuruClient({ data, kelasList, tahun, semester 
     try {
       const res = await fetch('/api/tu/cetak-rapor', {
         method: 'POST',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id_siswa_list: ids, jenis, tahun, semester }),
       });
@@ -140,6 +147,7 @@ export default function CetakRaporGuruClient({ data, kelasList, tahun, semester 
     try {
       const res = await fetch('/api/tu/cetak-rapor', {
         method: 'POST',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id_siswa_list: ids, jenis, tahun, semester, format: 'html' }),
       });

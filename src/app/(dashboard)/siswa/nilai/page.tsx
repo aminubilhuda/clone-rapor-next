@@ -1,4 +1,7 @@
 import { getNilaiSiswa } from '@/lib/siswa-portal-data';
+import AutoRefresh from '@/components/ui/auto-refresh';
+
+export const dynamic = 'force-dynamic';
 
 export default async function NilaiSiswaPage() {
   const data = await getNilaiSiswa();
@@ -9,6 +12,7 @@ export default async function NilaiSiswaPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
+      <AutoRefresh />
       <div>
         <h1 className="text-xl font-semibold text-[#1A1A2E]">Nilai Saya</h1>
         <p className="mt-1 text-sm text-[#6B7280]">

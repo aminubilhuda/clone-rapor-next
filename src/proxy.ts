@@ -90,6 +90,11 @@ export async function proxy(request: NextRequest) {
     if (pathname.startsWith('/siswa') && session.user.jabatan !== JABATAN.SISWA) {
       return NextResponse.redirect(new URL('/login', origin));
     }
+
+    const response = NextResponse.next();
+    response.headers.set('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+    response.headers.set('Pragma', 'no-cache');
+    return response;
   }
 
   return NextResponse.next();

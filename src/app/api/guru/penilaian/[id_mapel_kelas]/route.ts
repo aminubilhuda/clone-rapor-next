@@ -2,6 +2,9 @@ import { auth } from '@/lib/auth';
 import { pool } from '@/lib/db';
 import { SEKOLAH_ID } from '@/lib/constants';
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
+
+export const dynamic = 'force-dynamic';
 
 interface Entry {
   id_siswa: number;
@@ -160,11 +163,12 @@ export async function POST(
 
     await conn.commit();
 
-    // Jika save dari tab Sumatif AS, hitung dan simpan nilaiAkhir ke nilai_mata_pelajaran
-    if (detail === 'sumatif-as') {
+    // Sinkronkan nilaiAkhir ke nilai_mata_pelajaran:
+    // - Saat save Sumatif AS: upsert untuk semua siswa yang punya nilai F/PH/AS
+    // - Saat save Formatif atau Sumatif Harian: perbarui baris nilai_mata_pelajaran yang sudah ada
+    //   agar revisi F/PH langsung tercermin di leger & rapor tanpa harus simpan ulang tab AS.
+    if (detail === 'sumatif-as' || detail === 'formatif' || detail === 'sumatif-harian') {
       try {
-        // Ambil semua data Formatif + PH + AS untuk kelas & mapel ini
-        // Pakai conn (bukan pool) karena masih dalam lingkup koneksi yang sama
         const [fmtRows]: any = await conn.query(
           'SELECT id_siswa, ROUND(AVG(nilai), 2) AS rata FROM nilai_formatif WHERE tahun=? AND semester=? AND id_kelas=? AND id_mapel=? GROUP BY id_siswa',
           [tahun, semester, idKelas, idMapel]
@@ -178,25 +182,26 @@ export async function POST(
           [tahun, semester, idKelas, idMapel]
         );
 
-        // Map data per siswa
         const fmtMap = new Map<number, number>(fmtRows.map((r: any) => [r.id_siswa, parseFloat(r.rata)]));
         const phMap = new Map<number, number>(phRows.map((r: any) => [r.id_siswa, parseFloat(r.rata)]));
         const asMap = new Map<number, number>(asRows.map((r: any) => [r.id_siswa, parseFloat(r.nilai)]));
 
-        // Himpunan semua siswa yang punya data di salah satu tabel
         const semuaSiswa = new Set<number>([...fmtMap.keys(), ...phMap.keys(), ...asMap.keys()]);
 
         for (const idSiswa of semuaSiswa) {
-          const nilaiF = fmtMap.get(idSiswa) || 0;
-          const nilaiPH = phMap.get(idSiswa) || 0;
-          const nilaiAS = asMap.get(idSiswa) || 0;
-          // Nilai Akhir = rata-rata sederhana dari (Formatif, PH, AS)
-          const nilaiAkhir = Math.round(((nilaiF + nilaiPH + nilaiAS) / 3) * 100) / 100;
-
           const [existingNmp]: any = await conn.query(
             'SELECT id_nilai_mata_pelajaran FROM nilai_mata_pelajaran WHERE tahun=? AND semester=? AND id_kelas=? AND id_mapel=? AND id_siswa=?',
             [tahun, semester, idKelas, idMapel, idSiswa]
           );
+
+          if (existingNmp.length === 0 && detail !== 'sumatif-as') {
+            continue;
+          }
+
+          const nilaiF = fmtMap.get(idSiswa) || 0;
+          const nilaiPH = phMap.get(idSiswa) || 0;
+          const nilaiAS = asMap.get(idSiswa) || 0;
+          const nilaiAkhir = Math.round(((nilaiF + nilaiPH + nilaiAS) / 3) * 100) / 100;
 
           if (existingNmp.length > 0) {
             await conn.query(
@@ -216,7 +221,19 @@ export async function POST(
       }
     }
 
-    return NextResponse.json({ success: true });
+    revalidatePath(`/guru/penilaian/${id_mapel_kelas}`);
+    revalidatePath('/guru/lager-nilai-kelas');
+    revalidatePath('/guru/catatan-wali');
+    revalidatePath('/guru/catatan-rapor');
+    revalidatePath('/tu/laporan-pendidikan');
+    revalidatePath('/tu/laporan-pendidikan/daftar-kumpulan-nilai');
+    revalidatePath('/tu/laporan-pendidikan/daftar-rapor');
+    revalidatePath('/siswa/nilai');
+
+    return NextResponse.json(
+      { success: true },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   } catch (err: any) {
     await conn.rollback();
     console.error('Save penilaian error:', err);

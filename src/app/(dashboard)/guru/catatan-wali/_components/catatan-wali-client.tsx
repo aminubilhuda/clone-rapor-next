@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import CatatanWaliEditor from '@/components/guru/catatan-wali-editor';
 
 interface KelasItem {
@@ -30,6 +30,10 @@ export default function CatatanWaliClient({ kelasList, initialSiswa }: Props) {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<FilterStatus>('semua');
   const [siswaList, setSiswaList] = useState(initialSiswa);
+
+  useEffect(() => {
+    setSiswaList(initialSiswa);
+  }, [initialSiswa]);
 
   const siswaKelas = useMemo(
     () => siswaList.filter((siswa) => siswa.id_kelas === selectedKelas),

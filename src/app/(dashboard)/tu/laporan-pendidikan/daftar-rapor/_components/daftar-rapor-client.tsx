@@ -110,6 +110,7 @@ export default function DaftarRaporClient({
     try {
       const res = await fetch('/api/tu/cetak-rapor', {
         method: 'POST',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id_siswa_list: ids, jenis, tahun, semester }),
       });
@@ -152,6 +153,7 @@ export default function DaftarRaporClient({
     try {
       const res = await fetch('/api/tu/cetak-rapor', {
         method: 'POST',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id_siswa_list: ids, jenis, tahun, semester, format: 'html' }),
       });

@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
 
 interface LegerRow {
@@ -41,6 +42,8 @@ export default function LegerGuruClient({
   refNilaiKelas: NilaiKelas[];
   rekapPresensi: RekapPresensi[];
 }) {
+  const router = useRouter();
+  const [isRefreshing, startRefresh] = useTransition();
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('nama');
   const students = useMemo(() => {
@@ -177,14 +180,25 @@ export default function LegerGuruClient({
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Leger Nilai & Absen</h1>
           <p className="mt-1 text-sm text-slate-500">Pantau hasil belajar dan kehadiran siswa dalam satu tabel.</p>
         </div>
-        <button
-          onClick={handleExportExcel}
-          disabled={!mapels.length}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-50"
-        >
-          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg>
-          Unduh Excel
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => startRefresh(() => router.refresh())}
+            disabled={isRefreshing}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60"
+          >
+            <svg className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M4 4v5h.582m15.356 2A8.001 8.001 0 0 0 4.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 0 1-15.357-2m15.357 2H15" /></svg>
+            {isRefreshing ? 'Memuat...' : 'Muat Ulang'}
+          </button>
+          <button
+            onClick={handleExportExcel}
+            disabled={!mapels.length}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-50"
+          >
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" /></svg>
+            Unduh Excel
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">

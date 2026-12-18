@@ -3,6 +3,9 @@ import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { getSekolahWithFilter } from '@/lib/sekolah-helper';
 import LegerClient from './_components/leger-client';
+import AutoRefresh from '@/components/ui/auto-refresh';
+
+export const dynamic = 'force-dynamic';
 
 async function getLeger(tahun: number, semester: number) {
   try {
@@ -61,6 +64,7 @@ export default async function LegerNilaiPage() {
 
   return (
     <div>
+      <AutoRefresh />
       <LegerClient data={data} refKelas={kelas} refNilaiKelas={nilaiKelas} />
     </div>
   );

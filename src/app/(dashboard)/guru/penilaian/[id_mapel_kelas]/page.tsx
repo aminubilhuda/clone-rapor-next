@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation';
 import { getSekolahWithFilter } from '@/lib/sekolah-helper';
 import PenilaianClient from './_components/penilaian-client';
 
+export const dynamic = 'force-dynamic';
+
 interface PageProps {
   params: Promise<{ id_mapel_kelas: string }>;
   searchParams: Promise<{ detail?: string }>;
