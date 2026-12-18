@@ -3,6 +3,7 @@ import { pool } from '@/lib/db';
 import { SEKOLAH_ID } from '@/lib/constants';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { hasNilaiChanged, parseNilaiNumber, type NilaiLogJenis } from '@/lib/nilai-log';
 
 export const dynamic = 'force-dynamic';
 
@@ -94,19 +95,44 @@ export async function POST(
     }
   }
 
+  const pendingLogs: Array<{
+    id_siswa: number;
+    jenis: NilaiLogJenis;
+    id_tujuan: number | null;
+    nilai_lama: number | null;
+    nilai_baru: number | null;
+  }> = [];
+
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
 
     for (const entry of entries) {
+      let where = 'tahun = ? AND semester = ? AND id_kelas = ? AND id_mapel = ? AND id_siswa = ?';
+      const params: any[] = [tahun, semester, idKelas, idMapel, entry.id_siswa];
+      if (config.hasIdTujuan) {
+        where += ' AND id_tujuan = ?';
+        params.push(entry.id_tujuan);
+      }
+
       if (entry.nilai === '') {
-        let where = 'tahun = ? AND semester = ? AND id_kelas = ? AND id_mapel = ? AND id_siswa = ?';
-        const params: any[] = [tahun, semester, idKelas, idMapel, entry.id_siswa];
-        if (config.hasIdTujuan) {
-          where += ' AND id_tujuan = ?';
-          params.push(entry.id_tujuan);
+        const [existingDel]: any = await conn.execute(
+          `SELECT ${config.pk}, nilai FROM \`${tableName}\` WHERE ${where}`,
+          params
+        );
+        if (existingDel.length > 0) {
+          const nilaiLama = parseNilaiNumber(existingDel[0].nilai);
+          if (hasNilaiChanged(nilaiLama, null)) {
+            pendingLogs.push({
+              id_siswa: Number(entry.id_siswa),
+              jenis: detail as NilaiLogJenis,
+              id_tujuan: config.hasIdTujuan ? Number(entry.id_tujuan) : null,
+              nilai_lama: nilaiLama,
+              nilai_baru: null,
+            });
+          }
+          await conn.execute(`DELETE FROM \`${tableName}\` WHERE ${where}`, params);
         }
-        await conn.execute(`DELETE FROM \`${tableName}\` WHERE ${where}`, params);
         continue;
       }
 
@@ -115,18 +141,13 @@ export async function POST(
         throw new Error(`Nilai tidak valid untuk siswa ${entry.id_siswa}: harus 0-100 (diterima: ${entry.nilai})`);
       }
 
-      let where = 'tahun = ? AND semester = ? AND id_kelas = ? AND id_mapel = ? AND id_siswa = ?';
-      const params: any[] = [tahun, semester, idKelas, idMapel, entry.id_siswa];
-      if (config.hasIdTujuan) {
-        where += ' AND id_tujuan = ?';
-        params.push(entry.id_tujuan);
-      }
       const [existing]: any = await conn.execute(
-        `SELECT ${config.pk} FROM \`${tableName}\` WHERE ${where}`,
+        `SELECT ${config.pk}, nilai FROM \`${tableName}\` WHERE ${where}`,
         params
       );
 
       if (existing.length > 0) {
+        const nilaiLama = parseNilaiNumber(existing[0].nilai);
         let setClause = 'nilai = ?';
         const updateParams: any[] = [nilai];
         if (config.hasNas) {
@@ -137,6 +158,15 @@ export async function POST(
           `UPDATE \`${tableName}\` SET ${setClause} WHERE ${config.pk} = ?`,
           updateParams
         );
+        if (hasNilaiChanged(nilaiLama, nilai)) {
+          pendingLogs.push({
+            id_siswa: Number(entry.id_siswa),
+            jenis: detail as NilaiLogJenis,
+            id_tujuan: config.hasIdTujuan ? Number(entry.id_tujuan) : null,
+            nilai_lama: nilaiLama,
+            nilai_baru: nilai,
+          });
+        }
       } else {
         const cols: string[] = ['tahun', 'semester', 'id_kelas', 'id_mapel', 'id_siswa'];
         const vals: any[] = [tahun, semester, idKelas, idMapel, entry.id_siswa];
@@ -158,6 +188,13 @@ export async function POST(
           `INSERT INTO \`${tableName}\` (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
           vals
         );
+        pendingLogs.push({
+          id_siswa: Number(entry.id_siswa),
+          jenis: detail as NilaiLogJenis,
+          id_tujuan: config.hasIdTujuan ? Number(entry.id_tujuan) : null,
+          nilai_lama: null,
+          nilai_baru: nilai,
+        });
       }
     }
 
@@ -190,7 +227,7 @@ export async function POST(
 
         for (const idSiswa of semuaSiswa) {
           const [existingNmp]: any = await conn.query(
-            'SELECT id_nilai_mata_pelajaran FROM nilai_mata_pelajaran WHERE tahun=? AND semester=? AND id_kelas=? AND id_mapel=? AND id_siswa=?',
+            'SELECT id_nilai_mata_pelajaran, nilai FROM nilai_mata_pelajaran WHERE tahun=? AND semester=? AND id_kelas=? AND id_mapel=? AND id_siswa=?',
             [tahun, semester, idKelas, idMapel, idSiswa]
           );
 
@@ -204,20 +241,65 @@ export async function POST(
           const nilaiAkhir = Math.round(((nilaiF + nilaiPH + nilaiAS) / 3) * 100) / 100;
 
           if (existingNmp.length > 0) {
+            const nilaiLama = parseNilaiNumber(existingNmp[0].nilai);
             await conn.query(
               'UPDATE nilai_mata_pelajaran SET nilai=? WHERE id_nilai_mata_pelajaran=?',
               [nilaiAkhir, existingNmp[0].id_nilai_mata_pelajaran]
             );
+            if (hasNilaiChanged(nilaiLama, nilaiAkhir)) {
+              pendingLogs.push({
+                id_siswa: idSiswa,
+                jenis: 'nilai-akhir',
+                id_tujuan: null,
+                nilai_lama: nilaiLama,
+                nilai_baru: nilaiAkhir,
+              });
+            }
           } else {
             await conn.query(
               'INSERT INTO nilai_mata_pelajaran (tahun, semester, id_kelas, id_mapel, id_siswa, nilai) VALUES (?,?,?,?,?,?)',
               [tahun, semester, idKelas, idMapel, idSiswa, nilaiAkhir]
             );
+            pendingLogs.push({
+              id_siswa: idSiswa,
+              jenis: 'nilai-akhir',
+              id_tujuan: null,
+              nilai_lama: null,
+              nilai_baru: nilaiAkhir,
+            });
           }
         }
       } catch (err: any) {
         console.error('Gagal menyimpan nilai akhir ke nilai_mata_pelajaran:', err);
         // Jangan throw — nilai sudah tersimpan di tabel asal, ini hanya bonus
+      }
+    }
+
+    // Catat riwayat perubahan nilai ke nilai_log (hanya yang nilainya benar-benar berubah)
+    if (pendingLogs.length > 0) {
+      try {
+        const logValues = pendingLogs.map((item) => [
+          tahun,
+          semester,
+          idKelas,
+          idMapel,
+          item.id_siswa,
+          item.jenis,
+          item.id_tujuan,
+          item.nilai_lama,
+          item.nilai_baru,
+          session.user.id_user,
+        ]);
+        await conn.query(
+          `INSERT INTO nilai_log
+            (tahun, semester, id_kelas, id_mapel, id_siswa, jenis, id_tujuan, nilai_lama, nilai_baru, id_user)
+           VALUES ?`,
+          [logValues]
+        );
+      } catch (logErr: any) {
+        if (logErr?.code !== 'ER_NO_SUCH_TABLE') {
+          console.error('Gagal mencatat nilai_log:', logErr);
+        }
       }
     }
 

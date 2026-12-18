@@ -2,6 +2,8 @@
 
 import { useState, useMemo, useCallback } from 'react';
 import type { SekolahInfo } from '@/lib/actions/rapor-actions';
+import RiwayatNilaiDrawer from '@/components/ui/riwayat-nilai-drawer';
+import { formatWaktuLog, type SiswaNilaiUpdateSummary } from '@/lib/nilai-log';
 
 interface Props {
   refKelas: any[];
@@ -11,6 +13,7 @@ interface Props {
   semester: number;
   tahunPelajaran: string;
   semesterLabel: string;
+  nilaiUpdates?: Record<number, SiswaNilaiUpdateSummary>;
 }
 
 type JenisRapor = 'pelengkap' | 'tengah_semester' | 'semester' | 'p5bk' | 'buku_induk';
@@ -30,6 +33,7 @@ export default function DaftarRaporClient({
   siswaKelas,
   tahun,
   semester,
+  nilaiUpdates = {},
 }: Props) {
   const [selectedKelas, setSelectedKelas] = useState('');
   const [selected, setSelected] = useState<Record<JenisRapor, Set<number>>>({
@@ -40,6 +44,7 @@ export default function DaftarRaporClient({
     buku_induk: new Set(),
   });
   const [loading, setLoading] = useState<string | null>(null);
+  const [logDrawer, setLogDrawer] = useState<{ open: boolean; idSiswa?: number | null; namaSiswa?: string }>({ open: false });
 
   const filteredSiswa = useMemo(() => {
     if (!selectedKelas) return [];
@@ -188,25 +193,46 @@ export default function DaftarRaporClient({
   const handlePreviewBatch = (jenis: JenisRapor) => previewHtml(jenis);
 
   const hasAnyBatch = CHECKBOX_JENIS.some((j) => selected[j].size > 0);
+  const recentUpdateCount = useMemo(() => {
+    const scope = selectedKelas ? filteredSiswa : siswaKelas;
+    return scope.filter((sk: any) => (nilaiUpdates[sk.id_siswa]?.recent_changes_24h || 0) > 0).length;
+  }, [selectedKelas, filteredSiswa, siswaKelas, nilaiUpdates]);
 
   return (
     <div>
       <h4 className="text-xl font-semibold mb-6">Daftar Rapor</h4>
 
-      <div className="mb-5">
-        <label className="block text-sm font-medium text-[#1A1A2E]/80 mb-1.5">
-          Pilih Kelas
-        </label>
-        <select
-          value={selectedKelas}
-          onChange={(e) => setSelectedKelas(e.target.value)}
-          className="w-full max-w-xs bg-white border border-[rgba(0,0,0,0.08)] rounded-xl px-3.5 py-2.5 text-sm text-[#1A1A2E] focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500/40 transition-all premium-shadow"
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <label className="block text-sm font-medium text-[#1A1A2E]/80 mb-1.5">
+            Pilih Kelas
+          </label>
+          <select
+            value={selectedKelas}
+            onChange={(e) => setSelectedKelas(e.target.value)}
+            className="w-full max-w-xs bg-white border border-[rgba(0,0,0,0.08)] rounded-xl px-3.5 py-2.5 text-sm text-[#1A1A2E] focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500/40 transition-all premium-shadow"
+          >
+            <option value="">-- Pilih Kelas --</option>
+            {refKelas.map((k: any) => (
+              <option key={k.id_kelas} value={k.id_kelas}>{k.nama_kelas}</option>
+            ))}
+          </select>
+        </div>
+        <button
+          type="button"
+          onClick={() => setLogDrawer({ open: true, idSiswa: null, namaSiswa: undefined })}
+          className="inline-flex items-center gap-2 rounded-xl border border-[rgba(0,0,0,0.08)] bg-white px-4 py-2.5 text-sm font-medium text-[#1A1A2E] transition-colors hover:bg-gray-50 premium-shadow"
         >
-          <option value="">-- Pilih Kelas --</option>
-          {refKelas.map((k: any) => (
-            <option key={k.id_kelas} value={k.id_kelas}>{k.nama_kelas}</option>
-          ))}
-        </select>
+          <svg className="h-4 w-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Riwayat Perubahan Nilai</span>
+          {recentUpdateCount > 0 && (
+            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+              {recentUpdateCount} baru
+            </span>
+          )}
+        </button>
       </div>
 
       {!selectedKelas ? (
@@ -325,7 +351,30 @@ export default function DaftarRaporClient({
                 {filteredSiswa.map((sk: any, idx: number) => (
                   <tr key={sk.id_siswa_kelas} className="border-b border-[rgba(0,0,0,0.03)] hover:bg-[#F8F9FB] transition-colors">
                     <td className="text-center px-3 py-2.5 text-[#6B7280] text-xs">{idx + 1}</td>
-                    <td className="px-4 py-2.5 font-medium text-[#1A1A2E] text-sm">{sk.nama_siswa}</td>
+                    <td className="px-4 py-2.5 font-medium text-[#1A1A2E] text-sm">
+                      <div>{sk.nama_siswa}</div>
+                      {nilaiUpdates[sk.id_siswa] && (
+                        <button
+                          type="button"
+                          onClick={() => setLogDrawer({ open: true, idSiswa: sk.id_siswa, namaSiswa: sk.nama_siswa })}
+                          title={`Lihat riwayat perubahan nilai (${nilaiUpdates[sk.id_siswa].latest_mapel || 'Nilai'})`}
+                          className={`mt-1 inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                            nilaiUpdates[sk.id_siswa].recent_changes_24h > 0
+                              ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              nilaiUpdates[sk.id_siswa].recent_changes_24h > 0 ? 'bg-emerald-500' : 'bg-slate-400'
+                            }`}
+                          />
+                          <span>
+                            {nilaiUpdates[sk.id_siswa].recent_changes_24h > 0 ? 'Diperbarui' : 'Diubah'} · {formatWaktuLog(nilaiUpdates[sk.id_siswa].last_updated_at)}
+                          </span>
+                        </button>
+                      )}
+                    </td>
                     <td className="text-center px-3 py-2.5">
                       <div className="flex items-center justify-center gap-1.5">
                         <button
@@ -526,6 +575,15 @@ export default function DaftarRaporClient({
           </div>
         </div>
       )}
+
+      <RiwayatNilaiDrawer
+        open={logDrawer.open}
+        onClose={() => setLogDrawer({ open: false })}
+        idKelas={selectedKelas ? Number(selectedKelas) : null}
+        namaKelas={kelasName || undefined}
+        idSiswa={logDrawer.idSiswa}
+        namaSiswa={logDrawer.namaSiswa}
+      />
     </div>
   );
 }

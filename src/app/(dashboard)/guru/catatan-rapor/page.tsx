@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { getSekolahWithFilter } from '@/lib/sekolah-helper';
 import CetakRaporGuruClient from './_components/cetak-rapor-guru-client';
 import AutoRefresh from '@/components/ui/auto-refresh';
+import { getNilaiLogSummaryBySiswa } from '@/lib/nilai-log-server';
 import type { RowDataPacket } from 'mysql2';
 
 export const dynamic = 'force-dynamic';
@@ -65,6 +66,8 @@ export default async function CetakRaporGuruPage() {
     [sekolah.tahun, sekolah.semester, kelasIds]
   );
 
+  const nilaiUpdates = await getNilaiLogSummaryBySiswa(sekolah.tahun, sekolah.semester, kelasIds);
+
   return (
     <div>
       <AutoRefresh />
@@ -73,6 +76,7 @@ export default async function CetakRaporGuruPage() {
         kelasList={waliRows}
         tahun={sekolah.tahun}
         semester={sekolah.semester}
+        nilaiUpdates={nilaiUpdates}
       />
     </div>
   );

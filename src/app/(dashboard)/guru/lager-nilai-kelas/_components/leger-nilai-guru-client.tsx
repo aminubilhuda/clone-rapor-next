@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
+import RiwayatNilaiDrawer from '@/components/ui/riwayat-nilai-drawer';
 
 interface LegerRow {
   id: number;
@@ -33,17 +34,20 @@ interface RekapPresensi {
 
 export default function LegerGuruClient({
   data,
+  idKelas,
   namaKelas,
   refNilaiKelas,
   rekapPresensi,
 }: {
   data: LegerRow[];
+  idKelas: number;
   namaKelas: string;
   refNilaiKelas: NilaiKelas[];
   rekapPresensi: RekapPresensi[];
 }) {
   const router = useRouter();
   const [isRefreshing, startRefresh] = useTransition();
+  const [logOpen, setLogOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('nama');
   const students = useMemo(() => {
@@ -180,7 +184,15 @@ export default function LegerGuruClient({
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Leger Nilai & Absen</h1>
           <p className="mt-1 text-sm text-slate-500">Pantau hasil belajar dan kehadiran siswa dalam satu tabel.</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setLogOpen(true)}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
+          >
+            <svg className="h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            Riwayat Nilai
+          </button>
           <button
             type="button"
             onClick={() => startRefresh(() => router.refresh())}
@@ -294,6 +306,12 @@ export default function LegerGuruClient({
         <p>Rata-rata dan peringkat mengikuti rekap nilai kelas. Tanda — berarti data belum tersedia.</p>
         {mapels.map(m => <p key={m.id_mapel}><span className="font-semibold text-slate-700">{m.singkatan || m.nama_mapel}</span> · {m.nama_mapel}</p>)}
       </div>
+      <RiwayatNilaiDrawer
+        open={logOpen}
+        onClose={() => setLogOpen(false)}
+        idKelas={idKelas}
+        namaKelas={namaKelas}
+      />
     </div>
   );
 }

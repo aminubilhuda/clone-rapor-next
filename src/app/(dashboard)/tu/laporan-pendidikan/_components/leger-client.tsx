@@ -3,6 +3,7 @@
 import { useState, useMemo, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
+import RiwayatNilaiDrawer from '@/components/ui/riwayat-nilai-drawer';
 
 interface LegerRow {
   id: number;
@@ -42,6 +43,7 @@ export default function LegerClient({
 }) {
   const router = useRouter();
   const [isRefreshing, startRefresh] = useTransition();
+  const [logOpen, setLogOpen] = useState(false);
   const [selectedKelas, setSelectedKelas] = useState('');
 
   const filteredData = useMemo(() => {
@@ -170,6 +172,16 @@ export default function LegerClient({
             ))}
           </select>
         </div>
+        <button
+          type="button"
+          onClick={() => setLogOpen(true)}
+          className="inline-flex items-center gap-2 bg-white hover:bg-gray-50 border border-[rgba(0,0,0,0.08)] text-[#1A1A2E] text-sm font-medium px-4 py-2.5 rounded-xl transition-colors premium-shadow"
+        >
+          <svg className="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Riwayat Nilai
+        </button>
         {selectedKelas && (
           <button
             type="button"
@@ -257,6 +269,13 @@ export default function LegerClient({
           </table>
         </div>
       )}
+
+      <RiwayatNilaiDrawer
+        open={logOpen}
+        onClose={() => setLogOpen(false)}
+        idKelas={selectedKelas ? Number(selectedKelas) : null}
+        namaKelas={selectedKelasName || undefined}
+      />
     </div>
   );
 }

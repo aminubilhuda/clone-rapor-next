@@ -67,6 +67,7 @@ export default async function LegerNilaiGuruPage() {
     <div>
       <LegerGuruClient
         data={legerRows}
+        idKelas={idKelas}
         namaKelas={namaKelas}
         refNilaiKelas={nilaiKelasRows}
         rekapPresensi={rekapPresensi}

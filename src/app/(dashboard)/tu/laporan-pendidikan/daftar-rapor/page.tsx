@@ -5,6 +5,7 @@ import { getSekolahWithFilter } from '@/lib/sekolah-helper';
 import { getSekolahInfo } from '@/lib/actions/rapor-actions';
 import DaftarRaporClient from './_components/daftar-rapor-client';
 import AutoRefresh from '@/components/ui/auto-refresh';
+import { getNilaiLogSummaryBySiswa } from '@/lib/nilai-log-server';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,11 +57,12 @@ export default async function DaftarRaporPage() {
   if (!session?.user || (session.user.jabatan !== 1 && session.user.jabatan !== 2)) redirect('/login');
 
   const sekolah = await getSekolahWithFilter();
-  const [kelas, siswaKelas, sekolahInfo, tsInfo] = await Promise.all([
+  const [kelas, siswaKelas, sekolahInfo, tsInfo, nilaiUpdates] = await Promise.all([
     getKelas(),
     getSiswaKelas(sekolah.tahun, sekolah.semester),
     getSekolahInfo(),
     getTahunSemesterInfo(sekolah.tahun, sekolah.semester),
+    getNilaiLogSummaryBySiswa(sekolah.tahun, sekolah.semester),
   ]);
 
   return (
@@ -74,6 +76,7 @@ export default async function DaftarRaporPage() {
         semester={sekolah.semester}
         tahunPelajaran={tsInfo.tahunPelajaran}
         semesterLabel={tsInfo.semesterLabel}
+        nilaiUpdates={nilaiUpdates}
       />
     </div>
   );
