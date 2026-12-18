@@ -3,7 +3,6 @@ import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { getSekolahWithFilter } from '@/lib/sekolah-helper';
 import LegerGuruClient from './_components/leger-nilai-guru-client';
-import AutoRefresh from '@/components/ui/auto-refresh';
 
 export const dynamic = 'force-dynamic';
 
@@ -66,7 +65,6 @@ export default async function LegerNilaiGuruPage() {
 
   return (
     <div>
-      <AutoRefresh />
       <LegerGuruClient
         data={legerRows}
         namaKelas={namaKelas}

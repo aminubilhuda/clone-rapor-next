@@ -3,7 +3,6 @@ import { auth } from '@/lib/auth';
 import { pool } from '@/lib/db';
 import { getSekolahWithFilter } from '@/lib/sekolah-helper';
 import CatatanWaliClient from './_components/catatan-wali-client';
-import AutoRefresh from '@/components/ui/auto-refresh';
 import type { RowDataPacket } from 'mysql2';
 
 export const dynamic = 'force-dynamic';
@@ -87,16 +86,13 @@ export default async function CatatanWaliPage() {
   }
 
   return (
-    <>
-      <AutoRefresh />
-      <CatatanWaliClient kelasList={kelasRows} initialSiswa={siswaRows.map(siswa => ({
-        ...siswa,
-        nilai_akhir: (nilaiBySiswa.get(`${siswa.id_kelas}_${siswa.id_siswa}`) || []).map(nilai => ({
-          id_mapel: nilai.id_mapel,
-          nama_mapel: nilai.nama_mapel,
-          nilai: nilai.nilai === null || String(nilai.nilai).trim() === '' ? null : Number(nilai.nilai),
-        })),
-      }))} />
-    </>
+    <CatatanWaliClient kelasList={kelasRows} initialSiswa={siswaRows.map(siswa => ({
+      ...siswa,
+      nilai_akhir: (nilaiBySiswa.get(`${siswa.id_kelas}_${siswa.id_siswa}`) || []).map(nilai => ({
+        id_mapel: nilai.id_mapel,
+        nama_mapel: nilai.nama_mapel,
+        nilai: nilai.nilai === null || String(nilai.nilai).trim() === '' ? null : Number(nilai.nilai),
+      })),
+    }))} />
   );
 }

@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { getSekolahWithFilter } from '@/lib/sekolah-helper';
 import { getSekolahInfo } from '@/lib/actions/rapor-actions';
 import DaftarRaporClient from './_components/daftar-rapor-client';
+import AutoRefresh from '@/components/ui/auto-refresh';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,6 +65,7 @@ export default async function DaftarRaporPage() {
 
   return (
     <div>
+      <AutoRefresh />
       <DaftarRaporClient
         refKelas={kelas}
         siswaKelas={siswaKelas}

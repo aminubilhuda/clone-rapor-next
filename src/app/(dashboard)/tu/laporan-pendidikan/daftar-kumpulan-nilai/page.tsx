@@ -3,7 +3,6 @@ import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { getSekolahWithFilter } from '@/lib/sekolah-helper';
 import DKNClient from './_components/dkn-client';
-import AutoRefresh from '@/components/ui/auto-refresh';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,23 +69,20 @@ export default async function DaftarKumpulanNilaiPage({ searchParams }: { search
   }
 
   return (
-    <>
-      <AutoRefresh />
-      <DKNClient
-        tingkatList={tingkatRows as any[]}
-        jurusanList={jurusanRows as any[]}
-        kelasList={kelasRows as any[]}
-        tahunPelajaranList={tpRows as any[]}
-        semesterList={semRowsOpts as any[]}
-        siswa={siswa}
-        mapels={mapels}
-        grades={grades}
-        semesterSeqs={semesterSeqs}
-        selectedTingkat={id_tingkat}
-        selectedKelas={id_kelas}
-        currentTahun={sekolah.tahun}
-        currentSemester={sekolah.semester}
-      />
-    </>
+    <DKNClient
+      tingkatList={tingkatRows as any[]}
+      jurusanList={jurusanRows as any[]}
+      kelasList={kelasRows as any[]}
+      tahunPelajaranList={tpRows as any[]}
+      semesterList={semRowsOpts as any[]}
+      siswa={siswa}
+      mapels={mapels}
+      grades={grades}
+      semesterSeqs={semesterSeqs}
+      selectedTingkat={id_tingkat}
+      selectedKelas={id_kelas}
+      currentTahun={sekolah.tahun}
+      currentSemester={sekolah.semester}
+    />
   );
 }
