@@ -364,17 +364,21 @@ function prakerinTable(siswa: SiswaSemesterRapor): Content[] {
 }
 
 function cocurricularBlock(siswa: SiswaSemesterRapor): Content[] {
-  return [
-    heading('Kokurikuler'),
-    {
-      table: {
-        widths: ['*'],
-        heights: [mm(12)],
-        body: [[{ text: siswa.kokurikuler_text || '-' }]],
+  return [{
+    stack: [
+      heading('Kokurikuler'),
+      {
+        table: {
+          widths: ['*'],
+          heights: [mm(12)],
+          body: [[{ text: siswa.kokurikuler_text || '-' }]],
+          dontBreakRows: true,
+        },
+        layout: borderedLayout,
       },
-      layout: borderedLayout,
-    },
-  ];
+    ],
+    unbreakable: true,
+  }];
 }
 
 function extracurricularTable(siswa: SiswaSemesterRapor): Content {

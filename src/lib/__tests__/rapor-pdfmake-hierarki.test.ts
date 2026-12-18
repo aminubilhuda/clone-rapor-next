@@ -207,6 +207,23 @@ describe('pdfmake rapor dengan sub-mapel', () => {
     expect(secondTable.table.body[1][0].text).toBe('B. Mata Pelajaran Kejuruan');
   });
 
+  it('semester: blok Kokurikuler unbreakable agar tidak terpotong antar halaman', () => {
+    const definition = createSemesterRaporDefinition(
+      [{ ...semesterSiswa, kokurikuler_text: 'Ananda Baik dalam penguatan dimensi Kreativitas.' }],
+      sekolah,
+      '2026-2027',
+      'Ganjil',
+      waliKelas,
+    );
+    const content = definition.content as unknown as Array<{
+      section: { stack: Array<{ unbreakable?: boolean; stack?: Array<{ text?: string }> }> };
+    }>;
+    const kokurikuler = content[0].section.stack.find(
+      (item) => Array.isArray(item.stack) && item.stack[0]?.text === 'Kokurikuler',
+    );
+    expect(kokurikuler?.unbreakable).toBe(true);
+  });
+
   it('tengah semester: nomor induk menggabung blok, anak bernomor inline', () => {
     const table = subjectTable(
       createTengahSemesterRaporDefinition([midSiswa], sekolah, '2026-2027', 'Ganjil', waliKelas),
