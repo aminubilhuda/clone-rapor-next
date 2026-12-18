@@ -387,10 +387,10 @@ function attendanceTable(siswa: SiswaSemesterRapor): Content {
   });
 
   return {
+    unbreakable: true,
     table: {
       widths: ['60%', '40%'],
       body: rows,
-      dontBreakRows: true,
     },
     layout: borderedLayout,
     margin: [0, mm(4), 0, 0],
