@@ -80,6 +80,14 @@ export async function requireApiAuth(
   const configuredApiKey = process.env.API_SECRET_KEY || process.env.API_KEY;
 
   if (apiKeyHeader) {
+    const sppKey = process.env.SPP_SYNC_KEY;
+    if (sppKey && sppKey.length >= 32 && safeEqual(apiKeyHeader, sppKey)) {
+      const academicData = /^\/api\/v1\/(periode|jurusan|siswa|rombel|rombel\/\d+\/siswa)$/;
+      if (req.method !== 'GET' || !academicData.test(req.nextUrl.pathname) || !isRoleAllowed('guru', allowedRoles)) {
+        return forbiddenResponse();
+      }
+      return { authorized: true, user: { username: 'spp', nama: 'Sinkronisasi SPP', jabatan: 3, role: 'guru' } };
+    }
     if (configuredApiKey && safeEqual(apiKeyHeader, configuredApiKey)) {
       const masterRole: AllowedRole = 'super_admin';
       if (!isRoleAllowed(masterRole, allowedRoles)) return forbiddenResponse();

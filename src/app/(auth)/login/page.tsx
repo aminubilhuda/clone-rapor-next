@@ -32,11 +32,12 @@ export default function LoginPage() {
     const password = formData.get('password') as string;
 
     try {
+      const spp = new URLSearchParams(window.location.search).get('spp');
       const result = await signIn('credentials', {
         username,
         password,
         redirect: false,
-        redirectTo: '/',
+        redirectTo: spp && /^[a-zA-Z0-9]{64}$/.test(spp) ? `/api/spp/sso?state=${spp}` : '/',
       });
 
       if (!result.ok || result.error) {
